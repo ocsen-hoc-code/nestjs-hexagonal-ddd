@@ -161,11 +161,7 @@ nestjs-hexagonal-ddd init <project-name> [options]
 - Validates project name against npm naming rules before doing anything; existing non-empty target dir → error unless `--force`.
 - Scaffolds from `templates/init/` rendered with project name, ORM, and CQRS choices. Scaffold contents:
   - `package.json` — deps: `@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express`, `class-validator`, `class-transformer`, `reflect-metadata`, `rxjs`; plus `typeorm` + `@nestjs/typeorm` (TypeORM) or `@prisma/client` + `prisma` (Prisma); plus `@nestjs/cqrs` when `--cqrs`.
-<<<<<<< HEAD
-  - `tsconfig.json` (strict), `tsconfig.build.json`, ESLint config, Jest config, `.gitignore`.
-=======
   - `tsconfig.json` (strict), `tsconfig.build.json`, Jest config, `.gitignore` (the scaffold intentionally ships no ESLint config).
->>>>>>> worktree-sdd-nestjs-cli
   - `.dddrc` — layers/importRules as in requirements section 3 with one deviation: `importRules.infrastructure` includes `domain` (infrastructure must import domain to implement ports; the literal requirements rules would flag every generated project). Plus `"orm": <chosen>` and `"cqrs": <chosen>`.
   - `src/main.ts`, `src/app.module.ts` (health module wired).
   - `src/domain/shared/` — `aggregate-root.ts`, `entity.ts` (base for child entities), `domain-event.ts`, `domain-exception.ts`, `value-object.ts` base, `value-object/money.vo.ts`, `value-object/email.vo.ts`. Pure TypeScript — no NestJS imports.
@@ -227,11 +223,7 @@ src/entrypoints/http/<kebab-name>/
   - many-to-many: id-list reference on the owning side.
   - Persistence (v1.0): id-reference columns only — one-to-one `<name>Id` column; one-to-many child table with `<parent>Id` column (children NOT hydrated by the mapper); many-to-many JSON string column.
   - Target module not yet generated → print a warning naming the missing module; code is still generated (verify will flag until the module exists).
-<<<<<<< HEAD
-- **Enums**: TS enum in `src/domain/<module>/enum/`, `IsEnum` on DTOs; TypeORM column `type: 'enum'`; Prisma `enum` block appended to schema.
-=======
 - **Enums**: const-object enum (`export const X = {...} as const; export type X = ...`) in `src/domain/<module>/enum/` — union-type compatible so entrypoints/persistence/event payloads can use the literal union without importing domain (TS `enum` is nominal and fails TS2322 when assigned to literal unions; Prisma's own generated enums use the same const-object pattern). DTOs validate with `@IsIn`; TypeORM column `type: 'text'`; Prisma `enum` block appended to schema.
->>>>>>> worktree-sdd-nestjs-cli
 - **Registration**: `module-registrar.ts` imports the infrastructure module into `app.module.ts` via ts-morph (no text concatenation).
 
 ### 3.3 `generate use-case <Name> --module <module>`
