@@ -147,3 +147,9 @@ vite.config.ts.timestamp-*
 dist/
 coverage/
 e2e/.fixtures/
+
+# Claude Code / AI assistant artifacts
+.superpowers/
+.claude/
+docs/
+requirements/
