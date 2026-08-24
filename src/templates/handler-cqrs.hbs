@@ -1,0 +1,67 @@
+{{> imports imports=this.imports}}
+{{#if (eq mode 'create')}}
+@CommandHandler({{commandName}})
+{{/if}}
+{{#if (eq mode 'update')}}
+@CommandHandler({{commandName}})
+{{/if}}
+{{#if (eq mode 'delete')}}
+@CommandHandler({{commandName}})
+{{/if}}
+{{#if (eq mode 'get')}}
+@QueryHandler({{queryName}})
+{{/if}}
+{{#if (eq mode 'list')}}
+@QueryHandler({{queryName}})
+{{/if}}
+export class {{className}} {
+  constructor(
+    @Inject({{portToken}})
+    private readonly repository: {{portInterface}},
+  ) {}
+
+{{#if (eq mode 'create')}}
+  public async execute(command: {{commandName}}): Promise<{{returnType}}> {
+    const entity = {{entityName}}.create({
+{{#each createArgs}}
+      {{name}}: {{value}},
+{{/each}}
+    });
+{{#if eventName}}
+    entity.addEvent(new {{eventName}}({ id: entity.id{{#each eventPayload}}, {{this}}{{/each}} }));
+{{/if}}
+    await this.repository.save(entity);
+    return entity;
+  }
+{{/if}}
+{{#if (eq mode 'update')}}
+  public async execute(command: {{commandName}}): Promise<{{returnType}}> {
+    const entity = await this.repository.findById(command.id);
+    if (!entity) throw new DomainException('{{entityName}} not found');
+    entity.update({
+{{#each updateArgs}}
+      {{name}}: {{value}},
+{{/each}}
+    });
+    await this.repository.save(entity);
+    return entity;
+  }
+{{/if}}
+{{#if (eq mode 'delete')}}
+  public async execute(command: {{commandName}}): Promise<void> {
+    await this.repository.delete(command.id);
+  }
+{{/if}}
+{{#if (eq mode 'get')}}
+  public async execute(query: {{queryName}}): Promise<{{returnType}}> {
+    const entity = await this.repository.findById(query.id);
+    if (!entity) throw new DomainException('{{entityName}} not found');
+    return entity;
+  }
+{{/if}}
+{{#if (eq mode 'list')}}
+  public async execute(query: {{queryName}}): Promise<{{returnType}}[]> {
+    return this.repository.findAll();
+  }
+{{/if}}
+}

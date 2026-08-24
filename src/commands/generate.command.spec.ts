@@ -58,6 +58,9 @@ describe('generate command', () => {
   });
 
   it('generates from a config file with parsed options', async () => {
+    // cqrs already enabled in the project, so the real enableCqrs sync no-ops
+    // (the sync behavior itself is exercised by the integration spec on a temp scaffold)
+    mockedLoadDddrc.mockReturnValue({ ...dddrc, cqrs: true });
     await program().parseAsync(['node', 'cli', 'generate', 'domain', 'post', '--config', configPath, '--no-crud', '--cqrs'], {
       from: 'node',
     });

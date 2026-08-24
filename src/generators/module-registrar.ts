@@ -29,3 +29,20 @@ export function registerNestModule(appModulePath: string, className: string, mod
   }
   sourceFile.saveSync();
 }
+
+export function ensureCqrsModuleImported(appModulePath: string): void {
+  const project = new Project({ skipAddingFilesFromTsConfig: true });
+  const sourceFile = project.addSourceFileAtPath(appModulePath);
+  if (sourceFile.getImportDeclaration('@nestjs/cqrs')) return;
+  sourceFile.addImportDeclaration({ moduleSpecifier: '@nestjs/cqrs', namedImports: ['CqrsModule'] });
+  const appModule = sourceFile.getClassOrThrow('AppModule');
+  const decorator = appModule.getDecoratorOrThrow('Module');
+  const obj = decorator.getArguments()[0].asKindOrThrow(SyntaxKind.ObjectLiteralExpression) as ObjectLiteralExpression;
+  const importsProp = obj.getProperty('imports') as PropertyAssignment | undefined;
+  if (!importsProp) {
+    obj.addPropertyAssignment({ name: 'imports', initializer: '[CqrsModule]' });
+  } else {
+    (importsProp.getInitializerOrThrow() as ArrayLiteralExpression).addElement('CqrsModule');
+  }
+  sourceFile.saveSync();
+}

@@ -1,6 +1,6 @@
 {{> imports imports=this.imports}}
 @Module({
-  imports: [TypeOrmModule.forFeature([{{name}}Persistence])],
+  imports: [TypeOrmModule.forFeature([{{name}}Persistence]){{#if cqrs}}, CqrsModule{{/if}}],
   providers: [
     {{name}}Mapper,
     {{name}}Repository,

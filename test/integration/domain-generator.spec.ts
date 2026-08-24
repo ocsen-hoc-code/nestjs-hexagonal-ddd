@@ -5,6 +5,7 @@ import { Project } from 'ts-morph';
 import { generateProject } from '../../src/generators/project.generator';
 import { generateDomainModule } from '../../src/generators/domain.generator';
 import { buildDomainModuleFromConfig } from '../../src/generators/model/from-config';
+import { enableCqrs } from '../../src/commands/generate.command';
 
 function tmpRoot(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'ddd-domain-'));
@@ -348,5 +349,42 @@ describe('generateDomainModule (typeorm, DI)', () => {
     expect(entity).toContain('customerId?: string;');
     expect(entity).toContain("throw new DomainException('customerId is required')");
     assertParses(files);
+  });
+
+  it('generates CQRS wiring when model.cqrs is true', async () => {
+    const root = await scaffold();
+    const model = buildDomainModuleFromConfig({ fields: [{ name: 'name', type: 'string' }], crud: true }, 'order', {
+      orm: 'typeorm', cqrs: true, crud: true,
+    });
+    const files = generateDomainModule(root, model);
+    const handler = files.find((f) => f.path.includes('create-order.handler'));
+    expect(handler?.content).toContain('@CommandHandler(CreateOrderCommand)');
+    expect(handler?.content).toContain('@nestjs/cqrs');
+    const moduleFile = files.find((f) => f.path.endsWith('order.module.ts'));
+    expect(moduleFile?.content).toContain('CqrsModule');
+    const controller = files.find((f) => f.path.endsWith('order.controller.ts'));
+    expect(controller?.content).toContain('CommandBus');
+    expect(controller?.content).toContain('QueryBus');
+    assertParses(files);
+  });
+
+  it('enables cqrs on a project generated without it (sync)', async () => {
+    const root = await scaffold();
+    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const pkgPath = path.join(root, 'package.json');
+    const dddrcPath = path.join(root, '.dddrc');
+    const before = fs.readJSONSync(pkgPath);
+    expect(before.dependencies['@nestjs/cqrs']).toBeUndefined();
+    enableCqrs(root);
+    const after = fs.readJSONSync(pkgPath);
+    expect(after.dependencies['@nestjs/cqrs']).toBe('^10.2.7');
+    expect(fs.readJSONSync(dddrcPath).cqrs).toBe(true);
+    // a second call is a no-op: the project is already cqrs-enabled
+    enableCqrs(root);
+    expect(fs.readJSONSync(pkgPath).dependencies['@nestjs/cqrs']).toBe('^10.2.7');
+    const appModule = fs.readFileSync(path.join(root, 'src/app.module.ts'), 'utf-8');
+    expect(appModule).toContain('CqrsModule');
+    expect(appModule.match(/import { CqrsModule }/g)).toHaveLength(1);
+    log.mockRestore();
   });
 });

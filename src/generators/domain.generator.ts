@@ -440,6 +440,9 @@ function moduleImports(model: DomainModuleModel): Array<{ statement: string }> {
   if (model.orm === 'typeorm') {
     imports.push({ statement: `{ TypeOrmModule } from '@nestjs/typeorm'` });
   }
+  if (model.cqrs) {
+    imports.push({ statement: `{ CqrsModule } from '@nestjs/cqrs'` });
+  }
   imports.push(
     { statement: `{ ${name}Persistence, ${name}Repository } from '../repository/${kebabName}.repository'` },
     { statement: `{ ${name}Mapper } from '../repository/${kebabName}.mapper'` },
@@ -496,9 +499,13 @@ function applicationSlice(model: DomainModuleModel, data: Record<string, unknown
     { statement: `{ ${name} } from '../../../domain/${kebabName}/entity/${kebabName}.entity'` },
     { statement: `{ ${snakeCase(name).toUpperCase()}_REPOSITORY_PORT, ${name}RepositoryPort } from '../../../domain/${kebabName}/repository/${kebabName}.repository.port'` },
   ];
-  const createHandler = renderTemplate('handler', {
+  const handlerTemplate = model.cqrs ? 'handler-cqrs' : 'handler';
+  const commandHandlerCqrsImport = model.cqrs ? [{ statement: `{ CommandHandler } from '@nestjs/cqrs'` }] : [];
+  const queryHandlerCqrsImport = model.cqrs ? [{ statement: `{ QueryHandler } from '@nestjs/cqrs'` }] : [];
+  const createHandler = renderTemplate(handlerTemplate, {
     imports: [
       ...commonHandlerImports,
+      ...commandHandlerCqrsImport,
       { statement: `{ ${createCommandName} } from '../command/create-${kebabName}.command'` },
       ...domainEnumImportsFor('../../..', model),
       ...domainVoImportsFor('../../..', model),
@@ -516,9 +523,10 @@ function applicationSlice(model: DomainModuleModel, data: Record<string, unknown
     // the template already emits "id: entity.id"; payload carries the remaining fields as key: value pairs
     eventPayload: model.fields.filter((f) => f.type !== 'value-object').map((f) => `${f.name}: entity.${f.name}`),
   }, { projectRoot });
-  const updateHandler = renderTemplate('handler', {
+  const updateHandler = renderTemplate(handlerTemplate, {
     imports: [
       ...commonHandlerImports,
+      ...commandHandlerCqrsImport,
       { statement: `{ DomainException } from '../../../domain/shared/domain-exception'` },
       { statement: `{ ${updateCommandName} } from '../command/update-${kebabName}.command'` },
       ...domainEnumImportsFor('../../..', model),
@@ -533,9 +541,10 @@ function applicationSlice(model: DomainModuleModel, data: Record<string, unknown
     returnType: name,
     updateArgs: handlerCreateArgs(fields, model),
   }, { projectRoot });
-  const deleteHandler = renderTemplate('handler', {
+  const deleteHandler = renderTemplate(handlerTemplate, {
     imports: [
       ...commonHandlerImports,
+      ...commandHandlerCqrsImport,
       { statement: `{ ${deleteCommandName} } from '../command/delete-${kebabName}.command'` },
     ],
     className: deleteHandlerName,
@@ -544,9 +553,10 @@ function applicationSlice(model: DomainModuleModel, data: Record<string, unknown
     portInterface,
     commandName: deleteCommandName,
   }, { projectRoot });
-  const getHandler = renderTemplate('handler', {
+  const getHandler = renderTemplate(handlerTemplate, {
     imports: [
       ...commonHandlerImports,
+      ...queryHandlerCqrsImport,
       { statement: `{ DomainException } from '../../../domain/shared/domain-exception'` },
       { statement: `{ ${getQueryName} } from '../query/get-${kebabName}.query'` },
     ],
@@ -558,9 +568,10 @@ function applicationSlice(model: DomainModuleModel, data: Record<string, unknown
     entityName: name,
     returnType: name,
   }, { projectRoot });
-  const listHandler = renderTemplate('handler', {
+  const listHandler = renderTemplate(handlerTemplate, {
     imports: [
       ...commonHandlerImports,
+      ...queryHandlerCqrsImport,
       { statement: `{ ${listQueryName} } from '../query/list-${kebabName}.query'` },
     ],
     className: listHandlerName,
@@ -620,20 +631,33 @@ function entrypointsSlice(model: DomainModuleModel, data: Record<string, unknown
     properties: respProps,
     fromArgs,
   }, { projectRoot });
-  const controller = renderTemplate('controller', {
-    imports: [
-      { statement: `{ Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'` },
-      ...['Create', 'Update', 'Delete', 'Get', 'List'].map((h) => ({
-        statement: `{ ${h}${name}Handler } from '../../../application/${kebabName}/handler/${kebabCase(h)}-${kebabName}.handler'`,
-      })),
-      ...['Create', 'Update', 'Delete'].map((h) => ({
-        statement: `{ ${h}${name}Command } from '../../../application/${kebabName}/command/${kebabCase(h)}-${kebabName}.command'`,
-      })),
-      { statement: `{ ${getQueryName}, ${listQueryName} } from '../../../application/${kebabName}/query'` },
-      { statement: `{ ${createDtoName} } from './create-${kebabName}.dto'` },
-      { statement: `{ ${updateDtoName} } from './update-${kebabName}.dto'` },
-      { statement: `{ ${responseDtoName} } from './${kebabName}-response.dto'` },
-    ],
+  const controller = renderTemplate(model.cqrs ? 'controller-cqrs' : 'controller', {
+    imports: model.cqrs
+      ? [
+          { statement: `{ CommandBus, QueryBus } from '@nestjs/cqrs'` },
+          { statement: `{ Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'` },
+          { statement: `{ ${name} } from '../../../domain/${kebabName}/entity/${kebabName}.entity'` },
+          ...['Create', 'Update', 'Delete'].map((h) => ({
+            statement: `{ ${h}${name}Command } from '../../../application/${kebabName}/command/${kebabCase(h)}-${kebabName}.command'`,
+          })),
+          { statement: `{ ${getQueryName}, ${listQueryName} } from '../../../application/${kebabName}/query'` },
+          { statement: `{ ${createDtoName} } from './create-${kebabName}.dto'` },
+          { statement: `{ ${updateDtoName} } from './update-${kebabName}.dto'` },
+          { statement: `{ ${responseDtoName} } from './${kebabName}-response.dto'` },
+        ]
+      : [
+          { statement: `{ Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'` },
+          ...['Create', 'Update', 'Delete', 'Get', 'List'].map((h) => ({
+            statement: `{ ${h}${name}Handler } from '../../../application/${kebabName}/handler/${kebabCase(h)}-${kebabName}.handler'`,
+          })),
+          ...['Create', 'Update', 'Delete'].map((h) => ({
+            statement: `{ ${h}${name}Command } from '../../../application/${kebabName}/command/${kebabCase(h)}-${kebabName}.command'`,
+          })),
+          { statement: `{ ${getQueryName}, ${listQueryName} } from '../../../application/${kebabName}/query'` },
+          { statement: `{ ${createDtoName} } from './create-${kebabName}.dto'` },
+          { statement: `{ ${updateDtoName} } from './update-${kebabName}.dto'` },
+          { statement: `{ ${responseDtoName} } from './${kebabName}-response.dto'` },
+        ],
     className: `${name}Controller`,
     kebabPlural: kebabCase(pluralize(name)),
     handlers: [
@@ -646,6 +670,7 @@ function entrypointsSlice(model: DomainModuleModel, data: Record<string, unknown
     createDtoName,
     updateDtoName,
     responseDtoName,
+    entityName: name,
     createCommandName,
     updateCommandName,
     deleteCommandName,
