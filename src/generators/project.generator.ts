@@ -36,6 +36,7 @@ const INIT_FILES: Array<[string, string]> = [
   ['package.json.hbs', 'package.json'],
   ['.dddrc.hbs', '.dddrc'],
   ['tsconfig.json.hbs', 'tsconfig.json'],
+  ['tsconfig.build.json.hbs', 'tsconfig.build.json'],
   ['app.module.ts.hbs', 'src/app.module.ts'],
   ['main.ts.hbs', 'src/main.ts'],
   ['shared/aggregate-root.ts.hbs', 'src/domain/shared/aggregate-root.ts'],

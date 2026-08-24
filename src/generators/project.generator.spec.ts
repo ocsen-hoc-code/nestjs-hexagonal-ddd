@@ -14,6 +14,7 @@ describe('generateProject', () => {
       projectName: 'my-app', orm: 'typeorm', cqrs: false, git: false, install: false, force: false,
     });
     expect(fs.existsSync(path.join(dir, 'my-app/.dddrc'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, 'my-app/tsconfig.build.json'))).toBe(true);
     expect(fs.existsSync(path.join(dir, 'my-app/src/domain/shared/aggregate-root.ts'))).toBe(true);
     expect(fs.existsSync(path.join(dir, 'my-app/src/entrypoints/http/health/health.controller.spec.ts'))).toBe(true);
     const pkg = fs.readJSONSync(path.join(dir, 'my-app/package.json'));
