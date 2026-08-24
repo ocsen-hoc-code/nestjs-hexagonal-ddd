@@ -245,15 +245,9 @@ nestjs-hexagonal-ddd verify [--module <name>] [--format text|json|junit]
 ```
 
 - Loads `.dddrc`; determines each `.ts` file's layer from its path under the configured layer roots; skips `node_modules`, `dist`, `test` unless under a configured layer.
-<<<<<<< HEAD
-- ts-morph: one `Project` instance for all files; resolves relative imports and tsconfig path aliases; validates each import against `importRules`.
-- Secondary rule (warning level): application-layer imports resolving to a file matching `infrastructure/**/*repository.ts` (an implementation) → "Application should import the port" warning.
-- Output formats: `text` (spec 4.4 example format), `json` (array of violations with file/line/import/rule), `junit` (CI). Exit code 1 when any violation exists, 0 otherwise. No `.dddrc` → exit 1 with guidance to run `init` or create the file.
-=======
 - ts-morph: one `Project` instance for all files; resolves relative imports (`.ts`/`index.ts`) and validates each import against `importRules`. **v1.0 limitations (recorded rulings):** non-relative (tsconfig-alias) imports are treated as external and not resolved — generated code uses relative imports only; same-layer imports are always allowed; type-only imports (`import type`) are exempt because they carry no runtime dependency; dynamic `import()` / `require()` are not analyzed.
 - Secondary rule (warning level): application-layer imports resolving to a file matching `infrastructure/**/*repository.ts` (an implementation) → "Application should import the port" warning.
 - Output formats: `text` (spec 4.4 example format), `json` (array of violations with file/line/import/rule), `junit` (CI). Exit code 1 when any ERROR-severity violation exists (warnings do not affect the exit code; the junit reporter lists warnings as failures for CI display), 0 otherwise. No `.dddrc` → exit 1 with guidance to run `init` or create the file.
->>>>>>> worktree-sdd-nestjs-cli
 
 ### 3.5 `doc`
 
@@ -262,11 +256,7 @@ nestjs-hexagonal-ddd doc --module <name> [--format markdown|plantuml] [--output 
 ```
 
 - Scans the module's source with ts-morph and derives: entities, value objects, use cases (commands/queries + handlers), repository port, events → renders the markdown layout of requirements 4.5 to `<output>/<module>.md`.
-<<<<<<< HEAD
-- `plantuml` writes a `.puml` class diagram (domain classes + application use cases, with dependency arrows between layers) — source only, no image rendering.
-=======
 - `plantuml` writes a `.puml` class diagram (domain classes + application use cases in packages; no dependency arrows — packages/classes only) — source only, no image rendering.
->>>>>>> worktree-sdd-nestjs-cli
 
 ### 3.6 Template override
 
