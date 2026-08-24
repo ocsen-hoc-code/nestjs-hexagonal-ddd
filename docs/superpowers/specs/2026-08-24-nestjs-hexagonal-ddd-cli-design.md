@@ -162,7 +162,7 @@ nestjs-hexagonal-ddd init <project-name> [options]
 - Scaffolds from `templates/init/` rendered with project name, ORM, and CQRS choices. Scaffold contents:
   - `package.json` — deps: `@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express`, `class-validator`, `class-transformer`, `reflect-metadata`, `rxjs`; plus `typeorm` + `@nestjs/typeorm` (TypeORM) or `@prisma/client` + `prisma` (Prisma); plus `@nestjs/cqrs` when `--cqrs`.
   - `tsconfig.json` (strict), `tsconfig.build.json`, ESLint config, Jest config, `.gitignore`.
-  - `.dddrc` — layers/importRules exactly as in requirements section 3, plus `"orm": <chosen>` and `"cqrs": <chosen>`.
+  - `.dddrc` — layers/importRules as in requirements section 3 with one deviation: `importRules.infrastructure` includes `domain` (infrastructure must import domain to implement ports; the literal requirements rules would flag every generated project). Plus `"orm": <chosen>` and `"cqrs": <chosen>`.
   - `src/main.ts`, `src/app.module.ts` (health module wired).
   - `src/domain/shared/` — `aggregate-root.ts`, `entity.ts` (base for child entities), `domain-event.ts`, `domain-exception.ts`, `value-object.ts` base, `value-object/money.vo.ts`, `value-object/email.vo.ts`. Pure TypeScript — no NestJS imports.
   - `src/entrypoints/http/health/` — health controller + one passing spec test, so a fresh project runs and tests immediately.
@@ -214,12 +214,14 @@ src/entrypoints/http/<kebab-name>/
   - Port methods: `save`, `findById`, `findAll`, `delete`. Same port interface for both ORMs.
   - Controller routes: `POST /<kebab-plural>`, `GET /<kebab-plural>`, `GET /<kebab-plural>/:id`, `PATCH /<kebab-plural>/:id`, `DELETE /<kebab-plural>/:id`. DTO validation via `class-validator`; responses mapped by `<name>-response.dto.ts` `static from()` — entities never leave the controller layer.
   - DI mode: controller injects handlers directly and calls `execute()`; CQRS mode: handlers carry `@CommandHandler`/`@QueryHandler`, controller dispatches through `CommandBus`/`QueryBus`, and the generator ensures `CqrsModule` is imported in `app.module.ts`.
+  - Enum fields travel through commands/DTOs as `string` (DTO validates with `@IsIn`, response DTOs and persistence entities use union-literal types, handlers cast to the domain enum) — entrypoints never import domain.
   - A `value-object`-typed field must reference a VO that exists: either one of the shared VOs (`Money`, `Email`) or a module-defined VO from the same wizard run. Referencing an unknown VO aborts with a clear message.
   - When `--cqrs` on `generate` contradicts the project's `.dddrc` `cqrs` setting, the generator adds `@nestjs/cqrs` to `package.json`, imports `CqrsModule` in `app.module.ts`, and updates `.dddrc` — with a notice printed.
 - **Relations**: generated in domain layer + mapper only.
   - one-to-one: id reference field on both sides.
   - one-to-many: child entity (own class, base `Entity`) with `<parent>Id` reference; aggregate holds `items: Child[]` collection.
   - many-to-many: id-list reference on the owning side.
+  - Persistence (v1.0): id-reference columns only — one-to-one `<name>Id` column; one-to-many child table with `<parent>Id` column (children NOT hydrated by the mapper); many-to-many JSON string column.
   - Target module not yet generated → print a warning naming the missing module; code is still generated (verify will flag until the module exists).
 - **Enums**: TS enum in `src/domain/<module>/enum/`, `IsEnum` on DTOs; TypeORM column `type: 'enum'`; Prisma `enum` block appended to schema.
 - **Registration**: `module-registrar.ts` imports the infrastructure module into `app.module.ts` via ts-morph (no text concatenation).
@@ -227,14 +229,14 @@ src/entrypoints/http/<kebab-name>/
 ### 3.3 `generate use-case <Name> --module <module>`
 
 ```
-  --event             also generate a domain event
+  --event [name]      also generate a domain event (event name; required in non-interactive mode)
   --fields "<spec>"   e.g. "orderId:string,reason:string"
   --return            generate Query instead of Command (reads data)
   --dry-run           preview output
 ```
 
 - Wizard asks fields + "return data?" when flags absent. `--fields` spec grammar: comma-separated `name:type` with `!` suffix for required (`orderId:string!`).
-- Generates `command/<name>.command.ts` (or `query/`) + `handler/<name>.handler.ts` + registers the handler in the module's Nest config module. `--event` adds `src/domain/<module>/event/<name>.event.ts` and `addEvent` in the handler.
+- Generates `command/<name>.command.ts` (or `query/`) + `handler/<name>.handler.ts` + registers the handler in the module's Nest config module. `--event` adds `src/domain/<module>/event/<name>.event.ts`. The generated handler is a TODO skeleton — the use case's business logic is the user's.
 
 ### 3.4 `verify`
 
@@ -292,7 +294,7 @@ Driver interface: `{ packageDeps, templateSet, mapFieldType(field): DbType, sche
 - **TypeORM**: persistence entity with `@Entity`/`@Column`/relation decorators; mapper converts both directions; module imports `TypeOrmModule.forFeature([...])`.
 - **Prisma**: persistence type is the generated Prisma model; mapper maps Prisma type ↔ domain; `schema-merger.ts` appends `model`/`enum` blocks to `prisma/schema.prisma` then runs `npx prisma format` (skipped with a warning if `prisma` is not installed in the project); scaffold includes `PrismaService` and a `PrismaModule`.
 - Field type mapping: string→`varchar`/`String`, number→`decimal`/`Float`, boolean→`boolean`/`Boolean`, Date→`datetime`/`DateTime`, enum→`enum`/schema enum, value-object→embedded column (TypeORM) / flattened `<vo>Amount`+`<vo>Currency`-style columns (Prisma; mapper reassembles).
-- Relations: TypeORM `@OneToOne`/`@OneToMany`+`@ManyToOne`/`@ManyToMany` (join table); Prisma 1-1, 1-n, implicit m-n relations.
+- Relations: ID-reference persistence only (see §3.2) — both ORMs use id columns, child tables, and JSON columns; no FK decorators or join tables in v1.0.
 
 ### 4.4 Runtime call flow (generated app)
 
