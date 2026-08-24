@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { registerInitCommand } from './commands/init.command';
+import { registerGenerateCommand } from './commands/generate.command';
 
 export function buildProgram(): Command {
   const program = new Command();
@@ -9,6 +10,7 @@ export function buildProgram(): Command {
     .version('1.0.0')
     .option('-v, --verbose', 'show stack traces on errors', false);
   registerInitCommand(program);
+  registerGenerateCommand(program);
   return program;
 }
 

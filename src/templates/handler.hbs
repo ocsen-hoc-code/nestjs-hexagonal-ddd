@@ -1,0 +1,21 @@
+{{> imports imports=this.imports}}
+@Injectable()
+export class {{className}} {
+  constructor(
+    @Inject({{portToken}})
+    private readonly repository: {{portInterface}},
+  ) {}
+
+  public async execute(command: {{commandName}}): Promise<{{returnType}}> {
+    const entity = {{entityName}}.create({
+{{#each createArgs}}
+      {{name}}: {{value}},
+{{/each}}
+    });
+{{#if eventName}}
+    entity.addEvent(new {{eventName}}({ id: entity.id{{#each eventPayload}}, {{this}}{{/each}} }));
+{{/if}}
+    await this.repository.save(entity);
+    return entity;
+  }
+}

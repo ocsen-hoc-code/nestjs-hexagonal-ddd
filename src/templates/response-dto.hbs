@@ -1,0 +1,16 @@
+{{> imports imports=this.imports}}
+export class {{className}} {
+  public id!: string;
+{{#each properties}}
+  public {{name}}!: {{type}};
+{{/each}}
+
+  public static from(entity: {{entityName}}): {{className}} {
+    const dto = new {{className}}();
+    dto.id = entity.id;
+{{#each fromArgs}}
+    dto.{{name}} = {{value}};
+{{/each}}
+    return dto;
+  }
+}

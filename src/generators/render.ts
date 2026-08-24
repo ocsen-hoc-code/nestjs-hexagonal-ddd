@@ -44,6 +44,8 @@ export function renderTemplate(
     templatePath = path.join(opts.templateDir ?? BUILTIN_DIR, `${templateName}.hbs`);
     if (!fs.existsSync(templatePath)) throw new TemplateNotFoundError(templateName);
   }
-  const compiled = Handlebars.compile(fs.readFileSync(templatePath, 'utf-8'));
+  // noEscape: generated code carries quotes/angle brackets in data (import statements,
+  // enum union types), so HTML-escaping must be off.
+  const compiled = Handlebars.compile(fs.readFileSync(templatePath, 'utf-8'), { noEscape: true });
   return compiled(data);
 }

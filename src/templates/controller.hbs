@@ -1,0 +1,17 @@
+{{> imports imports=this.imports}}
+@Controller('{{kebabPlural}}')
+export class {{className}} {
+  constructor(
+    private readonly createHandler: {{createHandlerName}},
+  ) {}
+
+  @Post()
+  public async create(@Body() dto: {{createDtoName}}): Promise<{{responseDtoName}}> {
+    const entity = await this.createHandler.execute(new {{createCommandName}}(
+{{#each dtoToCommandArgs}}
+      {{this}},
+{{/each}}
+    ));
+    return {{responseDtoName}}.from(entity);
+  }
+}

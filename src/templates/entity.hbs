@@ -1,1 +1,69 @@
-// placeholder — replaced by the full entity template in Task 6
+{{> imports imports=this.imports}}
+export class {{name}} extends AggregateRoot {
+  private constructor(
+{{#each fields}}
+    private {{name}}: {{tsType}},
+{{/each}}
+    id?: string,
+  ) {
+    super(id);
+  }
+
+  public static create(params: {
+{{#each fields}}
+    {{name}}: {{tsType}};
+{{/each}}
+  }): {{name}} {
+    const entity = new {{name}}(
+{{#each fields}}
+      params.{{name}},
+{{/each}}
+    );
+    entity.validate();
+    return entity;
+  }
+
+  public static hydrate(params: { id: string;
+{{#each fields}}
+    {{name}}: {{tsType}};
+{{/each}}
+  }): {{name}} {
+    const entity = new {{name}}(
+{{#each fields}}
+      params.{{name}},
+{{/each}}
+      params.id,
+    );
+    entity.validate();
+    return entity;
+  }
+
+  public update(params: Partial<{
+{{#each fields}}
+    {{name}}: {{tsType}};
+{{/each}}
+  }>): void {
+{{#each fields}}
+    if (params.{{name}} !== undefined) {
+      this.{{name}} = params.{{name}};
+    }
+{{/each}}
+    this.validate();
+  }
+
+  public validate(): void {
+{{#each fields}}
+{{#if required}}
+    if (this.{{name}} === undefined || this.{{name}} === null) {
+      throw new DomainException('{{name}} is required');
+    }
+{{/if}}
+{{/each}}
+  }
+
+{{#each fields}}
+  public get {{name}}(): {{tsType}} {
+    return this.{{name}};
+  }
+{{/each}}
+}
