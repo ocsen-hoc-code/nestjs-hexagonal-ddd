@@ -5,11 +5,13 @@ import { loadDddrc, writeDddrc } from '../config/dddrc';
 import { buildDomainModuleFromConfig, DomainConfigInput } from '../generators/model/from-config';
 import { generateDomainModule } from '../generators/domain.generator';
 import { ensureCqrsModuleImported } from '../generators/module-registrar';
-import { UseCaseModel } from '../generators/model/module-model';
+import { DomainModuleModel, UseCaseModel } from '../generators/model/module-model';
 import { parseFieldsSpec } from '../generators/model/use-case-parse';
 import { generateUseCase } from '../generators/use-case.generator';
 import { listOverriddenTemplates, listTemplateNames } from '../generators/render';
 import { pascalCase } from '../utils/string.utils';
+import { runDomainWizard } from '../wizard/domain-wizard';
+import { runUseCaseWizard } from '../wizard/use-case-wizard';
 
 export function enableCqrs(projectRoot: string): void {
   const dddrc = loadDddrc(projectRoot);
@@ -55,16 +57,17 @@ export function registerGenerateCommand(program: Command): void {
     .option('--cqrs', 'use @nestjs/cqrs dispatch')
     .action(async (name: string, opts: { crud: boolean; config?: string; dryRun: boolean; force: boolean; cqrs: boolean }) => {
       const dddrc = loadDddrc(process.cwd());
-      if (!opts.config) {
-        throw new Error('Interactive wizard arrives in Task 15. For now use --config <path> to generate non-interactively.');
-      }
-      const config = fs.readJSONSync(opts.config) as DomainConfigInput;
       if (opts.cqrs) enableCqrs(process.cwd());
-      const model = buildDomainModuleFromConfig(config, name, {
-        orm: dddrc.orm,
-        cqrs: opts.cqrs || dddrc.cqrs,
-        crud: opts.crud,
-      });
+      let model: DomainModuleModel;
+      if (opts.config) {
+        const config = fs.readJSONSync(opts.config) as DomainConfigInput;
+        model = buildDomainModuleFromConfig(config, name, { orm: dddrc.orm, cqrs: opts.cqrs || dddrc.cqrs, crud: opts.crud });
+      } else {
+        model = await runDomainWizard(
+          { name },
+          { orm: dddrc.orm, cqrs: dddrc.cqrs, crud: opts.crud },
+        );
+      }
       const files = generateDomainModule(process.cwd(), model, { force: opts.force, dryRun: opts.dryRun });
       if (opts.dryRun) {
         for (const f of files) {
@@ -84,17 +87,22 @@ export function registerGenerateCommand(program: Command): void {
     .option('--dry-run', 'preview output')
     .action(async (name: string, opts: { module: string; event?: string | boolean; fields?: string; return?: boolean; dryRun: boolean }) => {
       const dddrc = loadDddrc(process.cwd());
-      if (opts.event !== undefined && opts.event === true) {
-        throw new Error('--event requires the event name in non-interactive mode, e.g. --event OrderCancelled');
+      let model: UseCaseModel;
+      if (opts.fields !== undefined) {
+        if (opts.event === true) {
+          throw new Error('--event requires the event name, e.g. --event OrderCancelled');
+        }
+        model = {
+          name: pascalCase(name),
+          module: pascalCase(opts.module),
+          fields: parseFieldsSpec(opts.fields),
+          returnsData: !!opts.return,
+          eventName: typeof opts.event === 'string' ? pascalCase(opts.event) : undefined,
+          cqrs: dddrc.cqrs,
+        };
+      } else {
+        model = await runUseCaseWizard({ name }, { cqrs: dddrc.cqrs, module: opts.module });
       }
-      const model: UseCaseModel = {
-        name: pascalCase(name),
-        module: pascalCase(opts.module),
-        fields: opts.fields ? parseFieldsSpec(opts.fields) : [],
-        returnsData: !!opts.return,
-        eventName: typeof opts.event === 'string' ? pascalCase(opts.event) : undefined,
-        cqrs: dddrc.cqrs,
-      };
       const files = generateUseCase(process.cwd(), model, { dryRun: opts.dryRun });
       if (opts.dryRun) {
         for (const f of files) console.log(`📄 ${f.path}\n---\n${f.content}\n---`);

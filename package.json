@@ -12,6 +12,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node -e \"require('fs-extra').copySync('src/templates','dist/templates')\"",
     "test": "jest",
+    "pretest:e2e": "npm run build",
     "test:e2e": "jest --config jest.e2e.config.js",
     "coverage": "jest --coverage",
     "lint": "eslint src e2e",

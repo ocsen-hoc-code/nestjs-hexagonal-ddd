@@ -4,13 +4,22 @@ import os from 'os';
 import path from 'path';
 import { loadDddrc, DddrcConfig } from '../config/dddrc';
 import { generateDomainModule } from '../generators/domain.generator';
+import { generateUseCase } from '../generators/use-case.generator';
+import { runDomainWizard } from '../wizard/domain-wizard';
+import { runUseCaseWizard } from '../wizard/use-case-wizard';
 import { registerGenerateCommand } from './generate.command';
 
 jest.mock('../config/dddrc');
 jest.mock('../generators/domain.generator');
+jest.mock('../generators/use-case.generator');
+jest.mock('../wizard/domain-wizard');
+jest.mock('../wizard/use-case-wizard');
 
 const mockedLoadDddrc = loadDddrc as jest.MockedFunction<typeof loadDddrc>;
 const mockedGenerate = generateDomainModule as jest.MockedFunction<typeof generateDomainModule>;
+const mockedGenerateUseCase = generateUseCase as jest.MockedFunction<typeof generateUseCase>;
+const mockedRunDomainWizard = runDomainWizard as jest.MockedFunction<typeof runDomainWizard>;
+const mockedRunUseCaseWizard = runUseCaseWizard as jest.MockedFunction<typeof runUseCaseWizard>;
 
 function program(): Command {
   const p = new Command();
@@ -40,6 +49,28 @@ describe('generate command', () => {
     mockedLoadDddrc.mockReturnValue(dddrc);
     mockedGenerate.mockReset();
     mockedGenerate.mockReturnValue([{ path: 'src/domain/post/entity/post.entity.ts', content: 'content' }]);
+    mockedGenerateUseCase.mockReset();
+    mockedGenerateUseCase.mockReturnValue([{ path: 'src/application/post/command/cancel-order.command.ts', content: 'content' }]);
+    mockedRunDomainWizard.mockReset();
+    mockedRunDomainWizard.mockResolvedValue({
+      name: 'Post',
+      fields: [],
+      relations: [],
+      events: [],
+      valueObjects: [],
+      sharedValueObjects: [],
+      crud: true,
+      cqrs: false,
+      orm: 'typeorm',
+    });
+    mockedRunUseCaseWizard.mockReset();
+    mockedRunUseCaseWizard.mockResolvedValue({
+      name: 'CancelOrder',
+      module: 'Order',
+      fields: [],
+      returnsData: false,
+      cqrs: false,
+    });
     jest.spyOn(console, 'log').mockImplementation(() => {});
   });
   afterEach(() => jest.restoreAllMocks());
@@ -50,11 +81,29 @@ describe('generate command', () => {
     expect(generate?.commands.map((c) => c.name())).toContain('domain');
   });
 
-  it('throws without --config', async () => {
-    await expect(program().parseAsync(['node', 'cli', 'generate', 'domain', 'post'], { from: 'node' })).rejects.toThrow(
-      /Interactive wizard arrives in Task 15/,
+  it('invokes the interactive wizard without --config', async () => {
+    await program().parseAsync(['node', 'cli', 'generate', 'domain', 'post'], { from: 'node' });
+    expect(mockedRunDomainWizard).toHaveBeenCalledWith({ name: 'post' }, expect.objectContaining({ orm: 'typeorm' }));
+    expect(mockedGenerate).toHaveBeenCalledTimes(1);
+  });
+
+  it('invokes the use-case wizard when --fields is absent', async () => {
+    await program().parseAsync(['node', 'cli', 'generate', 'use-case', 'CancelOrder', '--module', 'order'], { from: 'node' });
+    expect(mockedRunUseCaseWizard).toHaveBeenCalledWith({ name: 'CancelOrder' }, { cqrs: false, module: 'order' });
+    expect(mockedGenerateUseCase).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds the use-case model from --fields without the wizard', async () => {
+    await program().parseAsync(
+      ['node', 'cli', 'generate', 'use-case', 'CancelOrder', '--module', 'order', '--fields', 'orderId:string!', '--event', 'OrderCancelled', '--return'],
+      { from: 'node' },
     );
-    expect(mockedGenerate).not.toHaveBeenCalled();
+    expect(mockedRunUseCaseWizard).not.toHaveBeenCalled();
+    expect(mockedGenerateUseCase).toHaveBeenCalledWith(
+      process.cwd(),
+      expect.objectContaining({ name: 'CancelOrder', module: 'Order', fields: [{ name: 'orderId', type: 'string', required: true }], returnsData: true, eventName: 'OrderCancelled' }),
+      { dryRun: undefined },
+    );
   });
 
   it('generates from a config file with parsed options', async () => {
