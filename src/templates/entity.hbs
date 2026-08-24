@@ -12,7 +12,7 @@ export class {{name}} extends AggregateRoot {
     {{name}}: {{tsType}},
 {{/each}}
 {{#each relationParams}}
-    {{name}}: {{tsType}}{{#if defaultValue}} = {{defaultValue}}{{/if}},
+    {{name}}: {{tsType}},
 {{/each}}
     id?: string,
   ) {
@@ -30,15 +30,26 @@ export class {{name}} extends AggregateRoot {
     {{name}}: {{tsType}};
 {{/each}}
 {{#each relationParams}}
-    {{name}}{{#unless required}}?{{/unless}}: {{tsType}};
+    {{name}}?: {{tsType}};
 {{/each}}
   }): {{name}} {
+{{#each relationParams}}
+{{#if required}}
+    if (params.{{name}} === undefined) {
+      throw new DomainException('{{name}} is required');
+    }
+{{/if}}
+{{/each}}
     const entity = new {{name}}(
 {{#each fields}}
       params.{{name}},
 {{/each}}
 {{#each relationParams}}
+{{#if required}}
       params.{{name}},
+{{else}}
+      params.{{name}} ?? {{defaultValue}},
+{{/if}}
 {{/each}}
     );
     entity.validate();
@@ -58,7 +69,11 @@ export class {{name}} extends AggregateRoot {
       params.{{name}},
 {{/each}}
 {{#each relationParams}}
+{{#if required}}
       params.{{name}},
+{{else}}
+      params.{{name}} ?? {{defaultValue}},
+{{/if}}
 {{/each}}
       params.id,
     );

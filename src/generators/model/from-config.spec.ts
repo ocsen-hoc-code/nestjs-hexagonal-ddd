@@ -67,4 +67,24 @@ describe('buildDomainModuleFromConfig', () => {
       ),
     ).toThrow(/relation type/);
   });
+
+  it('throws when a one-to-many child field is a value object', () => {
+    expect(() =>
+      buildDomainModuleFromConfig(
+        {
+          relations: [
+            {
+              name: 'items',
+              type: 'one-to-many',
+              target: 'OrderItem',
+              fields: [{ name: 'price', type: 'value-object', valueObject: 'Money' }],
+            },
+          ],
+          crud: false,
+        },
+        'order',
+        { orm: 'typeorm', cqrs: false, crud: false },
+      ),
+    ).toThrow(/value-object fields are not supported in one-to-many children/);
+  });
 });

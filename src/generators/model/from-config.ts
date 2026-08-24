@@ -75,7 +75,14 @@ export function buildDomainModuleFromConfig(
       name: r.name,
       type: r.type,
       target: pascalCase(r.target),
-      fields: r.type === 'one-to-many' ? (r.fields ?? []).map((f) => toFieldModel(f, knownVOs)) : undefined,
+      fields: r.type === 'one-to-many'
+        ? (r.fields ?? []).map((f) => {
+            if (f.type === 'value-object') {
+              throw new Error(`Relation "${r.name}": value-object fields are not supported in one-to-many children`);
+            }
+            return toFieldModel(f, knownVOs);
+          })
+        : undefined,
     });
   }
   return {

@@ -304,4 +304,49 @@ describe('generateDomainModule (typeorm, DI)', () => {
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it('renders a valid entity when one-to-many precedes one-to-one in config order', async () => {
+    const root = await scaffold();
+    const model = buildDomainModuleFromConfig(
+      {
+        fields: [{ name: 'total', type: 'number', required: true }],
+        relations: [
+          {
+            name: 'items',
+            type: 'one-to-many',
+            target: 'OrderItem',
+            fields: [{ name: 'productId', type: 'string', required: true }],
+          },
+          { name: 'customer', type: 'one-to-one', target: 'Customer' },
+        ],
+        crud: false,
+      },
+      'order',
+      { orm: 'typeorm', cqrs: false, crud: false },
+    );
+    const files = generateDomainModule(root, model);
+    const entity = fs.readFileSync(path.join(root, 'src/domain/order/entity/order.entity.ts'), 'utf-8');
+    // constructor params stay plain (no inline defaults) so no ordering hazard arises
+    expect(entity).toContain('items: OrderItem[],');
+    expect(entity).toContain('customerId: string,');
+    assertParses(files);
+  });
+
+  it('guards required one-to-one params in create with a runtime check', async () => {
+    const root = await scaffold();
+    const model = buildDomainModuleFromConfig(
+      {
+        fields: [{ name: 'total', type: 'number', required: true }],
+        relations: [{ name: 'customer', type: 'one-to-one', target: 'Customer' }],
+        crud: true,
+      },
+      'order',
+      { orm: 'typeorm', cqrs: false, crud: true },
+    );
+    const files = generateDomainModule(root, model);
+    const entity = fs.readFileSync(path.join(root, 'src/domain/order/entity/order.entity.ts'), 'utf-8');
+    expect(entity).toContain('customerId?: string;');
+    expect(entity).toContain("throw new DomainException('customerId is required')");
+    assertParses(files);
+  });
 });
