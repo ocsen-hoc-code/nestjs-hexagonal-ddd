@@ -24,7 +24,7 @@ Requires Node.js >= 18.
 nestjs-hexagonal-ddd init my-app [--orm typeorm|prisma] [--git] [--install] [--cqrs] [--force]
 ```
 
-Scaffolds a new project: `package.json` (strict `tsconfig`, ESLint, Jest), `.dddrc`,
+Scaffolds a new project: `package.json` (strict `tsconfig`, Jest), `.dddrc`,
 `src/main.ts` + `src/app.module.ts` (health module wired), and the shared domain base
 classes under `src/domain/shared/` (`AggregateRoot`, `Entity`, `DomainEvent`, `ValueObject`,
 `DomainException`, `Money`, `Email`) — all pure TypeScript, no NestJS imports.
@@ -88,7 +88,8 @@ nestjs-hexagonal-ddd verify [--module order] [--format text|json|junit]
 ```
 
 Checks every source file's imports against the `.dddrc` layer rules (ts-morph import
-analysis, relative imports resolved). Exit code 1 on any violation, 0 when clean.
+analysis, relative imports resolved). Exit code 1 only on ERROR-severity violations;
+warnings (and junit warnings-as-failures) do not affect the exit code.
 `json`/`junit` formats are CI-friendly. Known v1.0 limitations: non-relative
 (tsconfig-alias) imports are treated as external and not resolved, same-layer imports
 are always allowed, and type-only imports (`import type`) are exempt.
@@ -100,8 +101,8 @@ nestjs-hexagonal-ddd doc --module order [--format markdown|plantuml] [--output d
 ```
 
 Scans the module's source with ts-morph and renders `docs/<module>.md` (entities, value
-objects, use cases, repository port, events) or a `.puml` class diagram with dependency
-arrows between layers.
+objects, use cases, repository port, events) or a `.puml` class diagram (packages and
+classes only, no dependency arrows).
 
 ## Configuration (.dddrc)
 

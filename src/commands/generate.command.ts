@@ -28,7 +28,6 @@ export function enableCqrs(projectRoot: string): void {
 export function registerGenerateCommand(program: Command): void {
   const generate = program.command('generate').description('generate code for a NestJS DDD project');
   generate
-    .on('command:list-templates', () => undefined)
     .option('--list-templates', 'list templates available for override')
     .hook('preAction', (thisCommand) => {
       const opts = thisCommand.opts<{ listTemplates?: boolean }>();
@@ -69,14 +68,16 @@ export function registerGenerateCommand(program: Command): void {
         );
       }
       // sync the project only after the model is built, so the model never
-      // carries a stale cqrs flag (the wizard answer or --cqrs wins)
-      if (model.cqrs && !dddrc.cqrs) enableCqrs(process.cwd());
+      // carries a stale cqrs flag (the wizard answer or --cqrs wins); the sync is
+      // skipped entirely for --dry-run so previews never mutate the project on disk
+      // (the preview still renders the requestedCqrs model)
       const files = generateDomainModule(process.cwd(), model, { force: opts.force, dryRun: opts.dryRun });
       if (opts.dryRun) {
         for (const f of files) {
           console.log(`📄 ${f.path}\n---\n${f.content}\n---`);
         }
       } else {
+        if (model.cqrs && !dddrc.cqrs) enableCqrs(process.cwd());
         console.log(`Generated ${files.length} files for domain ${name}.`);
       }
     });

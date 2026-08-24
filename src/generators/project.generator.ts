@@ -34,7 +34,7 @@ function defaultRunner(): CommandRunner {
 
 const INIT_FILES: Array<[string, string]> = [
   ['package.json.hbs', 'package.json'],
-  ['.dddrc.hbs', '.dddrc'],
+  // .dddrc is written by writeDddrc() below (identical content); no template file exists
   ['tsconfig.json.hbs', 'tsconfig.json'],
   ['tsconfig.build.json.hbs', 'tsconfig.build.json'],
   ['app.module.ts.hbs', 'src/app.module.ts'],

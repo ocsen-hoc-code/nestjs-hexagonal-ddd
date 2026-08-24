@@ -129,4 +129,20 @@ describe('generate command', () => {
     expect(mockedGenerate).toHaveBeenCalledWith(process.cwd(), expect.any(Object), { force: undefined, dryRun: true });
     expect(console.log).toHaveBeenCalledWith('📄 src/domain/post/entity/post.entity.ts\n---\ncontent\n---');
   });
+
+  it('does not enable cqrs on disk for --dry-run --cqrs', async () => {
+    // project .dddrc has cqrs:false, so --cqrs would normally sync package.json,
+    // .dddrc, and app.module.ts — but --dry-run must skip the sync entirely;
+    // the preview still renders the requestedCqrs (cqrs:true) model
+    await program().parseAsync(
+      ['node', 'cli', 'generate', 'domain', 'post', '--config', configPath, '--dry-run', '--cqrs'],
+      { from: 'node' },
+    );
+    expect(mockedGenerate).toHaveBeenCalledWith(process.cwd(), expect.objectContaining({ cqrs: true }), {
+      force: undefined,
+      dryRun: true,
+    });
+    expect(console.log).not.toHaveBeenCalledWith(expect.stringContaining('Enabled @nestjs/cqrs'));
+    expect(console.log).toHaveBeenCalledWith('📄 src/domain/post/entity/post.entity.ts\n---\ncontent\n---');
+  });
 });
