@@ -141,3 +141,8 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# NestJS Hexagonal DDD CLI
+dist/
+coverage/
+e2e/.fixtures/
