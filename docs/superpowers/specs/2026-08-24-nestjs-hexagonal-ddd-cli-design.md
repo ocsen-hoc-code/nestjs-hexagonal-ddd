@@ -131,7 +131,7 @@ User-overridable templates (lookup: `<project>/.ddd/templates/<name>.hbs`, fallb
 
 (Delta from requirements 4.6: `query.hbs` and `response-dto.hbs` are added because `--return` use cases and response DTOs need renderable templates.)
 
-Non-overridable scaffold templates under `templates/init/`: `package.json.hbs`, `tsconfig.json.hbs`, `tsconfig.build.json.hbs`, `.eslintrc.hbs`, `jest.config.hbs`, `.gitignore.hbs`, `.dddrc.hbs`, `main.ts.hbs`, `app.module.ts.hbs`, `shared/*` (aggregate-root, entity, domain-event, domain-exception, value-object base, money.vo, email.vo), `entrypoints/http/health/*` (controller + spec test).
+Non-overridable scaffold templates under `templates/init/`: `package.json.hbs`, `tsconfig.json.hbs`, `tsconfig.build.json.hbs`, `jest.config.js.hbs`, `.gitignore.hbs`, `main.ts.hbs`, `app.module.ts.hbs`, `shared/*` (aggregate-root, entity, domain-event, domain-exception, value-object base, money.vo, email.vo), `entrypoints/http/health/*` (controller + spec test), `prisma/*` (schema.prisma, PrismaService/Module, .env.example).
 
 Handlebars helpers: `{{camelCase}}`, `{{pascalCase}}`, `{{snakeCase}}`, `{{capitalize}}`, `{{pluralize}}`, `{{kebabCase}}`. Shared partials: `imports-header` (license banner + sorted import block), `class-validator-decorators` (map FieldModel → decorators).
 
@@ -247,7 +247,7 @@ nestjs-hexagonal-ddd verify [--module <name>] [--format text|json|junit]
 - Loads `.dddrc`; determines each `.ts` file's layer from its path under the configured layer roots; skips `node_modules`, `dist`, `test` unless under a configured layer.
 - ts-morph: one `Project` instance for all files; resolves relative imports (`.ts`/`index.ts`) and validates each import against `importRules`. **v1.0 limitations (recorded rulings):** non-relative (tsconfig-alias) imports are treated as external and not resolved — generated code uses relative imports only; same-layer imports are always allowed; type-only imports (`import type`) are exempt because they carry no runtime dependency; dynamic `import()` / `require()` are not analyzed.
 - Secondary rule (warning level): application-layer imports resolving to a file matching `infrastructure/**/*repository.ts` (an implementation) → "Application should import the port" warning.
-- Output formats: `text` (spec 4.4 example format), `json` (array of violations with file/line/import/rule), `junit` (CI). Exit code 1 when any violation exists, 0 otherwise. No `.dddrc` → exit 1 with guidance to run `init` or create the file.
+- Output formats: `text` (spec 4.4 example format), `json` (array of violations with file/line/import/rule), `junit` (CI). Exit code 1 when any ERROR-severity violation exists (warnings do not affect the exit code; the junit reporter lists warnings as failures for CI display), 0 otherwise. No `.dddrc` → exit 1 with guidance to run `init` or create the file.
 
 ### 3.5 `doc`
 
