@@ -2,16 +2,37 @@
 @Controller('{{kebabPlural}}')
 export class {{className}} {
   constructor(
-    private readonly createHandler: {{createHandlerName}},
+{{#each handlers}}
+    private readonly {{varName}}: {{className}},
+{{/each}}
   ) {}
 
   @Post()
   public async create(@Body() dto: {{createDtoName}}): Promise<{{responseDtoName}}> {
-    const entity = await this.createHandler.execute(new {{createCommandName}}(
-{{#each dtoToCommandArgs}}
-      {{this}},
-{{/each}}
-    ));
+    const entity = await this.createHandler.execute(new {{createCommandName}}({{createDtoToCommandArgs}}));
     return {{responseDtoName}}.from(entity);
+  }
+
+  @Get()
+  public async list(): Promise<{{responseDtoName}}[]> {
+    const entities = await this.listHandler.execute(new {{listQueryName}}());
+    return entities.map((entity) => {{responseDtoName}}.from(entity));
+  }
+
+  @Get(':id')
+  public async get(@Param('id') id: string): Promise<{{responseDtoName}}> {
+    const entity = await this.getHandler.execute(new {{getQueryName}}(id));
+    return {{responseDtoName}}.from(entity);
+  }
+
+  @Patch(':id')
+  public async update(@Param('id') id: string, @Body() dto: {{updateDtoName}}): Promise<{{responseDtoName}}> {
+    const entity = await this.updateHandler.execute(new {{updateCommandName}}(id, {{updateDtoToCommandArgs}}));
+    return {{responseDtoName}}.from(entity);
+  }
+
+  @Delete(':id')
+  public async delete(@Param('id') id: string): Promise<void> {
+    await this.deleteHandler.execute(new {{deleteCommandName}}(id));
   }
 }

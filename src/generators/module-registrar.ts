@@ -3,7 +3,15 @@ import { ArrayLiteralExpression, ObjectLiteralExpression, Project, PropertyAssig
 export function registerNestModule(appModulePath: string, className: string, moduleSpecifier: string): void {
   const project = new Project({ skipAddingFilesFromTsConfig: true });
   const sourceFile = project.addSourceFileAtPath(appModulePath);
-  sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [className] });
+  // Idempotent: skip the import if the moduleSpecifier + className pair already exists
+  const existingImport = sourceFile.getImportDeclaration((d) => d.getModuleSpecifierValue() === moduleSpecifier);
+  if (existingImport) {
+    if (!existingImport.getNamedImports().some((ni) => ni.getName() === className)) {
+      existingImport.addNamedImport(className);
+    }
+  } else {
+    sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [className] });
+  }
   const appModule = sourceFile.getClass('AppModule');
   if (!appModule) throw new Error(`Class AppModule not found in ${appModulePath}`);
   const decorator = appModule.getDecorator('Module');
@@ -13,7 +21,11 @@ export function registerNestModule(appModulePath: string, className: string, mod
   if (!importsProp) {
     obj.addPropertyAssignment({ name: 'imports', initializer: `[${className}]` });
   } else {
-    (importsProp.getInitializerOrThrow() as ArrayLiteralExpression).addElement(className);
+    const arrayLiteral = importsProp.getInitializerOrThrow() as ArrayLiteralExpression;
+    // Idempotent: skip the element if it is already present
+    if (!arrayLiteral.getElements().some((e) => e.getText() === className)) {
+      arrayLiteral.addElement(className);
+    }
   }
   sourceFile.saveSync();
 }

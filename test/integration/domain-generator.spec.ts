@@ -42,12 +42,22 @@ describe('generateDomainModule (typeorm, DI)', () => {
     const relative = files.map((f) => f.path).sort();
     expect(relative).toEqual([
       path.join('src/application/post/command/create-post.command.ts'),
+      path.join('src/application/post/command/delete-post.command.ts'),
+      path.join('src/application/post/command/update-post.command.ts'),
       path.join('src/application/post/handler/create-post.handler.ts'),
+      path.join('src/application/post/handler/delete-post.handler.ts'),
+      path.join('src/application/post/handler/get-post.handler.ts'),
+      path.join('src/application/post/handler/list-post.handler.ts'),
+      path.join('src/application/post/handler/update-post.handler.ts'),
+      path.join('src/application/post/query/get-post.query.ts'),
+      path.join('src/application/post/query/index.ts'),
+      path.join('src/application/post/query/list-post.query.ts'),
       path.join('src/domain/post/entity/post.entity.ts'),
       path.join('src/domain/post/repository/post.repository.port.ts'),
       path.join('src/entrypoints/http/post/create-post.dto.ts'),
       path.join('src/entrypoints/http/post/post-response.dto.ts'),
       path.join('src/entrypoints/http/post/post.controller.ts'),
+      path.join('src/entrypoints/http/post/update-post.dto.ts'),
       path.join('src/infrastructure/post/config/post.module.ts'),
       path.join('src/infrastructure/post/repository/post.mapper.ts'),
       path.join('src/infrastructure/post/repository/post.repository.ts'),
@@ -130,5 +140,83 @@ describe('generateDomainModule (typeorm, DI)', () => {
     const controller = fs.readFileSync(path.join(root, 'src/entrypoints/http/post/post.controller.ts'), 'utf-8');
     expect(controller).toContain('new Date(dto.publishedAt)');
     assertParses(files);
+  });
+
+  it('generates full CRUD with enum, value objects and events', async () => {
+    const root = await scaffold();
+    const model = buildDomainModuleFromConfig(
+      {
+        fields: [
+          { name: 'name', type: 'string', required: true },
+          { name: 'price', type: 'value-object', valueObject: 'Money', required: true },
+          { name: 'category', type: 'enum', values: ['electronics', 'clothing'] },
+        ],
+        valueObjects: [{ name: 'Address', fields: [{ name: 'city', type: 'string', required: true }] }],
+        events: ['ProductCreated', 'ProductUpdated'],
+        crud: true,
+      },
+      'product',
+      { orm: 'typeorm', cqrs: false, crud: true },
+    );
+    const files = generateDomainModule(root, model);
+    // f.path is already relative to the project root (see the tests above)
+    const relative = new Set(files.map((f) => f.path));
+    for (const expected of [
+      'src/domain/product/enum/category.enum.ts',
+      'src/domain/product/value-object/address.vo.ts',
+      'src/domain/product/event/product-created.event.ts',
+      'src/domain/product/event/product-updated.event.ts',
+      'src/application/product/command/update-product.command.ts',
+      'src/application/product/command/delete-product.command.ts',
+      'src/application/product/query/get-product.query.ts',
+      'src/application/product/query/list-product.query.ts',
+      'src/application/product/handler/update-product.handler.ts',
+      'src/application/product/handler/delete-product.handler.ts',
+      'src/application/product/handler/get-product.handler.ts',
+      'src/application/product/handler/list-product.handler.ts',
+      'src/entrypoints/http/product/update-product.dto.ts',
+    ]) {
+      expect(relative.has(path.join(expected))).toBe(true);
+    }
+
+    const entity = fs.readFileSync(path.join(root, 'src/domain/product/entity/product.entity.ts'), 'utf-8');
+    expect(entity).toContain('import { Money }');
+    expect(entity).toContain('import { Category }');
+
+    const createHandler = fs.readFileSync(
+      path.join(root, 'src/application/product/handler/create-product.handler.ts'),
+      'utf-8',
+    );
+    expect(createHandler).toContain('new Money(command.price_amount, command.price_currency)');
+    expect(createHandler).toContain('command.category as Category');
+    expect(createHandler).toContain('new ProductCreated');
+    // handler imports must point at the files that were actually generated
+    expect(createHandler).toContain("from '../command/create-product.command'");
+
+    const controller = fs.readFileSync(path.join(root, 'src/entrypoints/http/product/product.controller.ts'), 'utf-8');
+    expect(controller).toContain("@Patch(':id')");
+    expect(controller).toContain("@Delete(':id')");
+    expect(controller).toContain("from '../../../application/product/query'");
+    expect(controller).toContain("from './create-product.dto'");
+    expect(controller).toContain("from './update-product.dto'");
+
+    const dto = fs.readFileSync(path.join(root, 'src/entrypoints/http/product/create-product.dto.ts'), 'utf-8');
+    expect(dto).toContain("@IsIn(['electronics', 'clothing'])");
+    expect(dto).not.toContain('@IsEnum');
+
+    const updateDto = fs.readFileSync(path.join(root, 'src/entrypoints/http/product/update-product.dto.ts'), 'utf-8');
+    expect(updateDto).toContain('@IsOptional()');
+
+    assertParses(files);
+  });
+
+  it('does not wire ProductCreated when it is not declared', async () => {
+    const root = await scaffold();
+    const model = buildDomainModuleFromConfig({ fields: [{ name: 'name', type: 'string' }], crud: true }, 'product', {
+      orm: 'typeorm', cqrs: false, crud: true,
+    });
+    const files = generateDomainModule(root, model);
+    const createHandler = files.find((f) => f.path.includes('create-product.handler'));
+    expect(createHandler?.content).not.toContain('new ProductCreated');
   });
 });

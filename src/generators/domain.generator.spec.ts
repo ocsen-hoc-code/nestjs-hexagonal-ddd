@@ -94,7 +94,7 @@ describe('generateDomainModule — rich model (enums, value objects, events)', (
     expect(handler).toContain('price: new Money(command.price_amount, command.price_currency),');
     expect(handler).toContain('status: command.status as Status,');
     expect(handler).toContain(
-      'entity.addEvent(new PostCreated({ id: entity.id, entity.title, entity.status, entity.publishedAt, entity.active, entity.views }));',
+      'entity.addEvent(new PostCreated({ id: entity.id, title: entity.title, status: entity.status, publishedAt: entity.publishedAt, active: entity.active, views: entity.views }));',
     );
     expect(handler).toContain('import { Status } from \'../../../domain/post/enum/status.enum\';');
     expect(handler).toContain('import { Money } from \'../../../domain/shared/value-object/money.vo\';');

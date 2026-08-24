@@ -220,6 +220,51 @@ function domainEnumImportsFor(fileRelDir: string, model: DomainModuleModel): Arr
 // NOTE: every generated file is 3 path segments below project root (src/<layer>/<module>/<file>),
 // so from any generated file the relative prefix to src root is '../../../'.
 
+function enumSlice(model: DomainModuleModel, projectRoot: string): GeneratedFile[] {
+  return model.fields
+    .filter((f) => f.type === 'enum')
+    .map((f) => ({
+      path: `src/domain/${kebabCase(model.name)}/enum/${kebabCase(f.name)}.enum.ts`,
+      content: renderTemplate(
+        'enum',
+        { name: pascalCase(f.name), values: f.enumValues!.map((v) => pascalCase(v)) },
+        { projectRoot },
+      ),
+    }));
+}
+
+function valueObjectSlice(model: DomainModuleModel, projectRoot: string): GeneratedFile[] {
+  return model.valueObjects.map((vo) => ({
+    path: `src/domain/${kebabCase(model.name)}/value-object/${kebabCase(vo.name)}.vo.ts`,
+    content: renderTemplate(
+      'value-object',
+      {
+        imports: [{ statement: `{ ValueObject } from '../../shared/value-object'` }],
+        name: vo.name,
+        fields: vo.fields.map((f) => ({ name: f.name, tsType: f.type === 'number' ? 'number' : 'string' })),
+      },
+      { projectRoot },
+    ),
+  }));
+}
+
+function eventSlice(model: DomainModuleModel, projectRoot: string): GeneratedFile[] {
+  const primitiveFields = model.fields
+    .filter((f) => f.type !== 'value-object')
+    .map((f) => ({ name: f.name, tsType: f.type === 'enum' ? enumUnionType(f) : fieldTsType(f) }));
+  return model.events.map((eventName) => ({
+    path: `src/domain/${kebabCase(model.name)}/event/${kebabCase(eventName)}.event.ts`,
+    content: renderTemplate('event', { name: eventName, payloadFields: primitiveFields }, { projectRoot }),
+  }));
+}
+
+function eventImports(model: DomainModuleModel): Array<{ statement: string }> {
+  const kebabName = kebabCase(model.name);
+  return model.events
+    .filter((e) => e === `${model.name}Created`)
+    .map((e) => ({ statement: `{ ${e} } from '../../../domain/${kebabName}/event/${kebabCase(e)}.event'` }));
+}
+
 function domainSlice(model: DomainModuleModel, data: Record<string, unknown>, projectRoot: string): GeneratedFile[] {
   const kebabName = data.kebabName as string;
   const entity = renderTemplate('entity', { ...data, imports: entityImports(model), fields: renderFields(model) }, { projectRoot });
@@ -252,7 +297,9 @@ function infrastructureSlice(model: DomainModuleModel, data: Record<string, unkn
   const moduleData = {
     ...data,
     imports: moduleImports(model),
-    handlerNames: model.crud ? [`Create${model.name}Handler`] : [],
+    handlerNames: model.crud
+      ? ['Create', 'Update', 'Delete', 'Get', 'List'].map((h) => `${h}${model.name}Handler`)
+      : [],
     portToken: `${snakeCase(model.name).toUpperCase()}_REPOSITORY_PORT`,
   };
   const nestModule = renderTemplate(driver.templates.module, moduleData, { projectRoot });
@@ -306,7 +353,9 @@ function moduleImports(model: DomainModuleModel): Array<{ statement: string }> {
     { statement: `{ ${snakeCase(name).toUpperCase()}_REPOSITORY_PORT } from '../../../domain/${kebabName}/repository/${kebabName}.repository.port'` },
   );
   if (model.crud) {
-    imports.push({ statement: `{ Create${name}Handler } from '../../../application/${kebabName}/handler/create-${kebabName}.handler'` });
+    for (const h of ['Create', 'Update', 'Delete', 'Get', 'List']) {
+      imports.push({ statement: `{ ${h}${name}Handler } from '../../../application/${kebabName}/handler/${kebabCase(h)}-${kebabName}.handler'` });
+    }
   }
   return imports;
 }
@@ -314,38 +363,134 @@ function moduleImports(model: DomainModuleModel): Array<{ statement: string }> {
 function applicationSlice(model: DomainModuleModel, data: Record<string, unknown>, projectRoot: string): GeneratedFile[] {
   const kebabName = data.kebabName as string;
   const name = model.name;
-  const createCommandName = `Create${name}Command`;
-  const createHandlerName = `Create${name}Handler`;
   const fields = renderFields(model);
+  const createCommandName = `Create${name}Command`;
+  const updateCommandName = `Update${name}Command`;
+  const deleteCommandName = `Delete${name}Command`;
+  const getQueryName = `Get${name}Query`;
+  const listQueryName = `List${name}Query`;
+  const createHandlerName = `Create${name}Handler`;
+  const updateHandlerName = `Update${name}Handler`;
+  const deleteHandlerName = `Delete${name}Handler`;
+  const getHandlerName = `Get${name}Handler`;
+  const listHandlerName = `List${name}Handler`;
+  const portToken = `${snakeCase(name).toUpperCase()}_REPOSITORY_PORT`;
+  const portInterface = `${name}RepositoryPort`;
+
   const command = renderTemplate('command', {
     imports: [],
     className: createCommandName,
     params: commandParams(fields, model),
   }, { projectRoot });
-  const handler = renderTemplate('handler', {
+  const updateCommand = renderTemplate('command', {
+    imports: [],
+    className: updateCommandName,
+    params: [{ name: 'id', type: 'string' }, ...commandParams(fields, model)],
+  }, { projectRoot });
+  const deleteCommand = renderTemplate('command', {
+    imports: [], className: deleteCommandName, params: [{ name: 'id', type: 'string' }],
+  }, { projectRoot });
+  const getQuery = renderTemplate('query', {
+    imports: [], className: getQueryName, params: [{ name: 'id', type: 'string' }],
+  }, { projectRoot });
+  const listQuery = renderTemplate('query', {
+    imports: [], className: listQueryName, params: [],
+  }, { projectRoot });
+  const queryBarrel = `export { ${getQueryName} } from './get-${kebabName}.query';\nexport { ${listQueryName} } from './list-${kebabName}.query';\n`;
+
+  const commonHandlerImports = [
+    { statement: `{ Inject, Injectable } from '@nestjs/common'` },
+    { statement: `{ ${name} } from '../../../domain/${kebabName}/entity/${kebabName}.entity'` },
+    { statement: `{ ${snakeCase(name).toUpperCase()}_REPOSITORY_PORT, ${name}RepositoryPort } from '../../../domain/${kebabName}/repository/${kebabName}.repository.port'` },
+  ];
+  const createHandler = renderTemplate('handler', {
     imports: [
-      { statement: `{ Inject, Injectable } from '@nestjs/common'` },
-      { statement: `{ ${name} } from '../../../domain/${kebabName}/entity/${kebabName}.entity'` },
+      ...commonHandlerImports,
       { statement: `{ ${createCommandName} } from '../command/create-${kebabName}.command'` },
-      { statement: `{ ${snakeCase(name).toUpperCase()}_REPOSITORY_PORT, ${name}RepositoryPort } from '../../../domain/${kebabName}/repository/${kebabName}.repository.port'` },
       ...domainEnumImportsFor('../../..', model),
       ...domainVoImportsFor('../../..', model),
+      ...eventImports(model),
     ],
     className: createHandlerName,
     mode: 'create',
-    portToken: `${snakeCase(name).toUpperCase()}_REPOSITORY_PORT`,
-    portInterface: `${name}RepositoryPort`,
+    portToken,
+    portInterface,
     commandName: createCommandName,
     entityName: name,
     returnType: name,
     createArgs: handlerCreateArgs(fields, model),
     eventName: model.events.includes(`${name}Created`) ? `${name}Created` : undefined,
-    // the template already emits "id: entity.id"; payload carries the remaining fields
-    eventPayload: model.fields.filter((f) => f.type !== 'value-object').map((f) => `entity.${f.name}`),
+    // the template already emits "id: entity.id"; payload carries the remaining fields as key: value pairs
+    eventPayload: model.fields.filter((f) => f.type !== 'value-object').map((f) => `${f.name}: entity.${f.name}`),
   }, { projectRoot });
+  const updateHandler = renderTemplate('handler', {
+    imports: [
+      ...commonHandlerImports,
+      { statement: `{ DomainException } from '../../../domain/shared/domain-exception'` },
+      { statement: `{ ${updateCommandName} } from '../command/update-${kebabName}.command'` },
+      ...domainEnumImportsFor('../../..', model),
+      ...domainVoImportsFor('../../..', model),
+    ],
+    className: updateHandlerName,
+    mode: 'update',
+    portToken,
+    portInterface,
+    commandName: updateCommandName,
+    entityName: name,
+    returnType: name,
+    updateArgs: handlerCreateArgs(fields, model),
+  }, { projectRoot });
+  const deleteHandler = renderTemplate('handler', {
+    imports: [
+      ...commonHandlerImports,
+      { statement: `{ ${deleteCommandName} } from '../command/delete-${kebabName}.command'` },
+    ],
+    className: deleteHandlerName,
+    mode: 'delete',
+    portToken,
+    portInterface,
+    commandName: deleteCommandName,
+  }, { projectRoot });
+  const getHandler = renderTemplate('handler', {
+    imports: [
+      ...commonHandlerImports,
+      { statement: `{ DomainException } from '../../../domain/shared/domain-exception'` },
+      { statement: `{ ${getQueryName} } from '../query/get-${kebabName}.query'` },
+    ],
+    className: getHandlerName,
+    mode: 'get',
+    portToken,
+    portInterface,
+    queryName: getQueryName,
+    entityName: name,
+    returnType: name,
+  }, { projectRoot });
+  const listHandler = renderTemplate('handler', {
+    imports: [
+      ...commonHandlerImports,
+      { statement: `{ ${listQueryName} } from '../query/list-${kebabName}.query'` },
+    ],
+    className: listHandlerName,
+    mode: 'list',
+    portToken,
+    portInterface,
+    queryName: listQueryName,
+    entityName: name,
+    returnType: name,
+  }, { projectRoot });
+
   return [
     { path: `src/application/${kebabName}/command/create-${kebabName}.command.ts`, content: command },
-    { path: `src/application/${kebabName}/handler/create-${kebabName}.handler.ts`, content: handler },
+    { path: `src/application/${kebabName}/command/update-${kebabName}.command.ts`, content: updateCommand },
+    { path: `src/application/${kebabName}/command/delete-${kebabName}.command.ts`, content: deleteCommand },
+    { path: `src/application/${kebabName}/query/get-${kebabName}.query.ts`, content: getQuery },
+    { path: `src/application/${kebabName}/query/list-${kebabName}.query.ts`, content: listQuery },
+    { path: `src/application/${kebabName}/query/index.ts`, content: queryBarrel },
+    { path: `src/application/${kebabName}/handler/create-${kebabName}.handler.ts`, content: createHandler },
+    { path: `src/application/${kebabName}/handler/update-${kebabName}.handler.ts`, content: updateHandler },
+    { path: `src/application/${kebabName}/handler/delete-${kebabName}.handler.ts`, content: deleteHandler },
+    { path: `src/application/${kebabName}/handler/get-${kebabName}.handler.ts`, content: getHandler },
+    { path: `src/application/${kebabName}/handler/list-${kebabName}.handler.ts`, content: listHandler },
   ];
 }
 
@@ -353,16 +498,26 @@ function entrypointsSlice(model: DomainModuleModel, data: Record<string, unknown
   const kebabName = data.kebabName as string;
   const name = model.name;
   const createDtoName = `Create${name}Dto`;
+  const updateDtoName = `Update${name}Dto`;
   const responseDtoName = `${name}ResponseDto`;
   const createCommandName = `Create${name}Command`;
-  const createHandlerName = `Create${name}Handler`;
+  const updateCommandName = `Update${name}Command`;
+  const deleteCommandName = `Delete${name}Command`;
+  const getQueryName = `Get${name}Query`;
+  const listQueryName = `List${name}Query`;
   const fields = renderFields(model);
+  const classValidatorImports = [
+    { statement: `{ IsBoolean, IsDateString, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min } from 'class-validator'` },
+  ];
   const dto = renderTemplate('dto', {
-    imports: [
-      { statement: `{ IsBoolean, IsDateString, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min } from 'class-validator'` },
-    ],
+    imports: classValidatorImports,
     className: createDtoName,
     properties: dtoPropertiesFor(fields, model, false),
+  }, { projectRoot });
+  const updateDto = renderTemplate('dto', {
+    imports: classValidatorImports,
+    className: updateDtoName,
+    properties: dtoPropertiesFor(fields, model, true),
   }, { projectRoot });
   const { properties: respProps, fromArgs } = responseProperties(fields, model);
   const response = renderTemplate('response-dto', {
@@ -374,22 +529,41 @@ function entrypointsSlice(model: DomainModuleModel, data: Record<string, unknown
   }, { projectRoot });
   const controller = renderTemplate('controller', {
     imports: [
-      { statement: `{ Body, Controller, Post } from '@nestjs/common'` },
-      { statement: `{ ${createHandlerName} } from '../../../application/${kebabName}/handler/create-${kebabName}.handler'` },
-      { statement: `{ ${createCommandName} } from '../../../application/${kebabName}/command/create-${kebabName}.command'` },
+      { statement: `{ Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'` },
+      ...['Create', 'Update', 'Delete', 'Get', 'List'].map((h) => ({
+        statement: `{ ${h}${name}Handler } from '../../../application/${kebabName}/handler/${kebabCase(h)}-${kebabName}.handler'`,
+      })),
+      ...['Create', 'Update', 'Delete'].map((h) => ({
+        statement: `{ ${h}${name}Command } from '../../../application/${kebabName}/command/${kebabCase(h)}-${kebabName}.command'`,
+      })),
+      { statement: `{ ${getQueryName}, ${listQueryName} } from '../../../application/${kebabName}/query'` },
       { statement: `{ ${createDtoName} } from './create-${kebabName}.dto'` },
+      { statement: `{ ${updateDtoName} } from './update-${kebabName}.dto'` },
       { statement: `{ ${responseDtoName} } from './${kebabName}-response.dto'` },
     ],
     className: `${name}Controller`,
     kebabPlural: kebabCase(pluralize(name)),
-    createHandlerName,
-    createCommandName,
+    handlers: [
+      { varName: 'createHandler', className: `Create${name}Handler` },
+      { varName: 'listHandler', className: `List${name}Handler` },
+      { varName: 'getHandler', className: `Get${name}Handler` },
+      { varName: 'updateHandler', className: `Update${name}Handler` },
+      { varName: 'deleteHandler', className: `Delete${name}Handler` },
+    ],
     createDtoName,
+    updateDtoName,
     responseDtoName,
-    dtoToCommandArgs: dtoToCommandArgs(fields, model),
+    createCommandName,
+    updateCommandName,
+    deleteCommandName,
+    getQueryName,
+    listQueryName,
+    createDtoToCommandArgs: dtoToCommandArgs(fields, model).join(', '),
+    updateDtoToCommandArgs: dtoToCommandArgs(fields, model).join(', '),
   }, { projectRoot });
   return [
     { path: `src/entrypoints/http/${kebabName}/create-${kebabName}.dto.ts`, content: dto },
+    { path: `src/entrypoints/http/${kebabName}/update-${kebabName}.dto.ts`, content: updateDto },
     { path: `src/entrypoints/http/${kebabName}/${kebabName}-response.dto.ts`, content: response },
     { path: `src/entrypoints/http/${kebabName}/${kebabName}.controller.ts`, content: controller },
   ];
@@ -417,6 +591,7 @@ export function generateDomainModule(projectRoot: string, model: DomainModuleMod
   if (model.crud) {
     files.push(...applicationSlice(model, data, projectRoot), ...entrypointsSlice(model, data, projectRoot));
   }
+  files.push(...enumSlice(model, projectRoot), ...valueObjectSlice(model, projectRoot), ...eventSlice(model, projectRoot));
   const conflicts = listConflicts(files.map((f) => path.join(projectRoot, f.path)));
   if (conflicts.length > 0 && !opts.force) {
     throw new Error(`Files already exist:\n  ${conflicts.join('\n  ')}\nUse --force to overwrite.`);

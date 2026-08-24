@@ -1,0 +1,22 @@
+{{> imports imports=this.imports}}
+export class {{name}} extends ValueObject {
+  private constructor(
+{{#each fields}}
+    public readonly {{name}}: {{tsType}},
+{{/each}}
+  ) {
+    super();
+  }
+
+  public static of(
+{{#each fields}}
+    {{name}}: {{tsType}},
+{{/each}}
+  ): {{name}} {
+    return new {{name}}(
+{{#each fields}}
+      {{name}},
+{{/each}}
+    );
+  }
+}

@@ -51,4 +51,14 @@ export class AppModule {}
     const file = writeAppModule(`export class AppModule {}\n`);
     expect(() => registerNestModule(file, 'PostModule', './post.module')).toThrow(/@Module decorator not found/);
   });
+
+  it('is idempotent: a second registration does not duplicate the import or the imports entry', () => {
+    const file = writeAppModule(APP_MODULE);
+    registerNestModule(file, 'PostModule', './infrastructure/post/config/post.module');
+    registerNestModule(file, 'PostModule', './infrastructure/post/config/post.module');
+    const out = fs.readFileSync(file, 'utf-8');
+    expect(out.match(/import { PostModule }/g)).toHaveLength(1);
+    expect(out).toContain('imports: [HealthModule, PostModule],');
+    expect(out).not.toContain('PostModule, PostModule');
+  });
 });
