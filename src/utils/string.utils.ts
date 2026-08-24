@@ -34,3 +34,7 @@ export function capitalize(s: string): string {
 export function pluralize(s: string): string {
   return pluralizePkg(s);
 }
+
+export function singularize(s: string): string {
+  return pluralizePkg.singular(s);
+}

@@ -240,4 +240,68 @@ describe('generateDomainModule (typeorm, DI)', () => {
     const createHandler = files.find((f) => f.path.includes('create-product.handler'));
     expect(createHandler?.content).not.toContain('new ProductCreated');
   });
+
+  it('generates child entities and relation fields with a missing-target warning', async () => {
+    const root = await scaffold();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const model = buildDomainModuleFromConfig(
+      {
+        fields: [{ name: 'total', type: 'number', required: true }],
+        relations: [
+          { name: 'customer', type: 'one-to-one', target: 'Customer' },
+          {
+            name: 'items',
+            type: 'one-to-many',
+            target: 'OrderItem',
+            fields: [
+              { name: 'productId', type: 'string', required: true },
+              { name: 'quantity', type: 'number', required: true },
+            ],
+          },
+          { name: 'tags', type: 'many-to-many', target: 'Tag' },
+        ],
+        crud: true,
+      },
+      'order',
+      { orm: 'typeorm', cqrs: false, crud: true },
+    );
+    const files = generateDomainModule(root, model);
+    // generateDomainModule returns paths relative to the project root (see the tests above)
+    const relative = new Set(files.map((f) => f.path));
+    expect(relative.has(path.join('src/domain/order/entity/order-item.entity.ts'))).toBe(true);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Customer'));
+    warn.mockRestore();
+
+    const entity = fs.readFileSync(path.join(root, 'src/domain/order/entity/order.entity.ts'), 'utf-8');
+    expect(entity).toContain('customerId');
+    expect(entity).toContain('items: OrderItem[]');
+    expect(entity).toContain('tagIds: string[]');
+
+    const repo = fs.readFileSync(path.join(root, 'src/infrastructure/order/repository/order.repository.ts'), 'utf-8');
+    expect(repo).toContain('customerId');
+    expect(repo).toContain('OrderItemPersistence');
+    expect(repo).toContain('tagIds');
+
+    const mapper = fs.readFileSync(path.join(root, 'src/infrastructure/order/repository/order.mapper.ts'), 'utf-8');
+    expect(mapper).toContain('JSON.parse(p.tagIds');
+    expect(mapper).toContain('JSON.stringify(entity.tagIds');
+    assertParses(files);
+  });
+
+  it('does not warn when the relation target module exists', async () => {
+    const root = await scaffold();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const model = buildDomainModuleFromConfig(
+      { relations: [{ name: 'customer', type: 'one-to-one', target: 'Customer' }], crud: false },
+      'order',
+      { orm: 'typeorm', cqrs: false, crud: false },
+    );
+    generateDomainModule(root, model);
+    const customer = buildDomainModuleFromConfig({ crud: false }, 'customer', { orm: 'typeorm', cqrs: false, crud: false });
+    generateDomainModule(root, customer);
+    warn.mockClear();
+    generateDomainModule(root, model, { force: true });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });

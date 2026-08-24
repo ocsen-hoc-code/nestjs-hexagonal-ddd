@@ -1,0 +1,77 @@
+import { Entity } from '../../shared/entity';
+import { DomainException } from '../../shared/domain-exception';
+
+export class {{childName}} extends Entity {
+  private _{{parentCamel}}Id: string;
+{{#each fields}}
+  private _{{name}}: {{tsType}};
+{{/each}}
+
+  private constructor(
+    {{parentCamel}}Id: string,
+{{#each fields}}
+    {{name}}: {{tsType}},
+{{/each}}
+    id?: string,
+  ) {
+    super(id);
+    this._{{parentCamel}}Id = {{parentCamel}}Id;
+{{#each fields}}
+    this._{{name}} = {{name}};
+{{/each}}
+  }
+
+  public static create(params: {
+    {{parentCamel}}Id: string;
+{{#each fields}}
+    {{name}}: {{tsType}};
+{{/each}}
+  }): {{childName}} {
+    const entity = new {{childName}}(
+      params.{{parentCamel}}Id,
+{{#each fields}}
+      params.{{name}},
+{{/each}}
+    );
+    entity.validate();
+    return entity;
+  }
+
+  public static hydrate(params: {
+    id: string;
+    {{parentCamel}}Id: string;
+{{#each fields}}
+    {{name}}: {{tsType}};
+{{/each}}
+  }): {{childName}} {
+    const entity = new {{childName}}(
+      params.{{parentCamel}}Id,
+{{#each fields}}
+      params.{{name}},
+{{/each}}
+      params.id,
+    );
+    entity.validate();
+    return entity;
+  }
+
+  public validate(): void {
+{{#each fields}}
+{{#if required}}
+    if (this._{{name}} === undefined || this._{{name}} === null) {
+      throw new DomainException('{{name}} is required');
+    }
+{{/if}}
+{{/each}}
+  }
+
+  public get {{parentCamel}}Id(): string {
+    return this._{{parentCamel}}Id;
+  }
+
+{{#each fields}}
+  public get {{name}}(): {{tsType}} {
+    return this._{{name}};
+  }
+{{/each}}
+}

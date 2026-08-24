@@ -3,15 +3,24 @@ export class {{name}} extends AggregateRoot {
 {{#each fields}}
   private _{{name}}: {{tsType}};
 {{/each}}
+{{#each relationParams}}
+  private _{{name}}: {{tsType}}{{#if defaultValue}} = {{defaultValue}}{{/if}};
+{{/each}}
 
   private constructor(
 {{#each fields}}
     {{name}}: {{tsType}},
 {{/each}}
+{{#each relationParams}}
+    {{name}}: {{tsType}}{{#if defaultValue}} = {{defaultValue}}{{/if}},
+{{/each}}
     id?: string,
   ) {
     super(id);
 {{#each fields}}
+    this._{{name}} = {{name}};
+{{/each}}
+{{#each relationParams}}
     this._{{name}} = {{name}};
 {{/each}}
   }
@@ -20,9 +29,15 @@ export class {{name}} extends AggregateRoot {
 {{#each fields}}
     {{name}}: {{tsType}};
 {{/each}}
+{{#each relationParams}}
+    {{name}}{{#unless required}}?{{/unless}}: {{tsType}};
+{{/each}}
   }): {{name}} {
     const entity = new {{name}}(
 {{#each fields}}
+      params.{{name}},
+{{/each}}
+{{#each relationParams}}
       params.{{name}},
 {{/each}}
     );
@@ -34,9 +49,15 @@ export class {{name}} extends AggregateRoot {
 {{#each fields}}
     {{name}}: {{tsType}};
 {{/each}}
+{{#each relationParams}}
+    {{name}}{{#unless required}}?{{/unless}}: {{tsType}};
+{{/each}}
   }): {{name}} {
     const entity = new {{name}}(
 {{#each fields}}
+      params.{{name}},
+{{/each}}
+{{#each relationParams}}
       params.{{name}},
 {{/each}}
       params.id,
@@ -69,6 +90,11 @@ export class {{name}} extends AggregateRoot {
   }
 
 {{#each fields}}
+  public get {{name}}(): {{tsType}} {
+    return this._{{name}};
+  }
+{{/each}}
+{{#each relationParams}}
   public get {{name}}(): {{tsType}} {
     return this._{{name}};
   }

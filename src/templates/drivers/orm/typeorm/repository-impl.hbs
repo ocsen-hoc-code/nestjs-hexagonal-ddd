@@ -14,8 +14,28 @@ export class {{name}}Persistence {
   @Column({ type: '{{columnType}}' })
   {{name}}!: {{tsType}};
 {{/each}}
+{{#each relationColumns}}
+  @Column({ type: '{{columnType}}' })
+  {{name}}!: {{tsType}};
+{{/each}}
 }
 
+{{#each childEntities}}
+@Entity('{{snakePluralChild}}')
+export class {{childName}}Persistence {
+  @PrimaryColumn()
+  id!: string;
+
+  @Column({ type: 'text' })
+  {{parentCamel}}Id!: string;
+
+{{#each childColumns}}
+  @Column({ type: '{{columnType}}' })
+  {{name}}!: {{tsType}};
+{{/each}}
+}
+
+{{/each}}
 @Injectable()
 export class {{name}}Repository implements {{name}}RepositoryPort {
   constructor(

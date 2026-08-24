@@ -1,6 +1,7 @@
+import fs from 'fs-extra';
 import path from 'path';
 import { loadDddrc } from '../config/dddrc';
-import { kebabCase, pascalCase, pluralize, snakeCase } from '../utils/string.utils';
+import { camelCase, kebabCase, pascalCase, pluralize, singularize, snakeCase } from '../utils/string.utils';
 import { listConflicts, writeFile, WriteOptions } from '../utils/file.utils';
 import { renderTemplate } from './render';
 import { FieldModel } from './model/field';
@@ -49,6 +50,65 @@ function flattenedVoColumns(field: FieldModel, model: DomainModuleModel): Array<
 // Fields with precomputed TS types for template rendering
 function renderFields(model: DomainModuleModel): Array<FieldModel & { tsType: string }> {
   return model.fields.map((f) => ({ ...f, tsType: fieldTsType(f) }));
+}
+
+function entityRelationImports(model: DomainModuleModel): Array<{ statement: string }> {
+  return model.relations
+    .filter((r) => r.type === 'one-to-many')
+    .map((r) => ({ statement: `{ ${r.target} } from './${kebabCase(r.target)}.entity'` }));
+}
+
+interface ChildEntityData {
+  childName: string;
+  kebabChild: string;
+  snakePluralChild: string;
+  parentKebab: string;
+  parentCamel: string;
+  childColumns: Array<{ name: string; tsType: string; columnType: string }>;
+}
+
+function relationRenderData(model: DomainModuleModel): {
+  relationParams: Array<{ name: string; tsType: string; required: boolean; defaultValue?: string }>;
+  childEntities: ChildEntityData[];
+  relationColumns: Array<{ name: string; tsType: string; columnType: string }>;
+  relationDomainArgs: Array<{ name: string; value: string }>;
+  relationPersistenceArgs: Array<{ name: string; value: string }>;
+} {
+  const relationParams: Array<{ name: string; tsType: string; required: boolean; defaultValue?: string }> = [];
+  const childEntities: ChildEntityData[] = [];
+  const relationColumns: Array<{ name: string; tsType: string; columnType: string }> = [];
+  const relationDomainArgs: Array<{ name: string; value: string }> = [];
+  const relationPersistenceArgs: Array<{ name: string; value: string }> = [];
+  for (const r of model.relations) {
+    if (r.type === 'one-to-one') {
+      const name = `${r.name}Id`;
+      relationParams.push({ name, tsType: 'string', required: true });
+      relationColumns.push({ name, tsType: 'string', columnType: 'text' });
+      relationDomainArgs.push({ name, value: `p.${name}` });
+      relationPersistenceArgs.push({ name, value: `entity.${name}` });
+    } else if (r.type === 'one-to-many') {
+      relationParams.push({ name: r.name, tsType: `${r.target}[]`, required: false, defaultValue: '[]' });
+      childEntities.push({
+        childName: r.target,
+        kebabChild: kebabCase(r.target),
+        snakePluralChild: snakeCase(pluralize(r.target)),
+        parentKebab: kebabCase(model.name),
+        parentCamel: camelCase(model.name),
+        childColumns: (r.fields ?? []).map((f) => ({
+          name: f.name,
+          tsType: f.type === 'enum' ? enumUnionType(f) : f.type === 'Date' ? 'Date' : f.type,
+          columnType: f.type === 'number' ? 'decimal' : f.type === 'boolean' ? 'boolean' : f.type === 'Date' ? 'datetime' : 'text',
+        })),
+      });
+    } else {
+      const name = `${singularize(r.name)}Ids`;
+      relationParams.push({ name, tsType: 'string[]', required: false, defaultValue: '[]' });
+      relationColumns.push({ name, tsType: 'string', columnType: 'text' });
+      relationDomainArgs.push({ name, value: `p.${name} ? (JSON.parse(p.${name}) as string[]) : []` });
+      relationPersistenceArgs.push({ name, value: `JSON.stringify(entity.${name})` });
+    }
+  }
+  return { relationParams, childEntities, relationColumns, relationDomainArgs, relationPersistenceArgs };
 }
 
 function entityImports(model: DomainModuleModel): Array<{ statement: string }> {
@@ -274,18 +334,42 @@ function eventImports(model: DomainModuleModel): Array<{ statement: string }> {
 
 function domainSlice(model: DomainModuleModel, data: Record<string, unknown>, projectRoot: string): GeneratedFile[] {
   const kebabName = data.kebabName as string;
-  const entity = renderTemplate('entity', { ...data, imports: entityImports(model), fields: renderFields(model) }, { projectRoot });
+  const entity = renderTemplate(
+    'entity',
+    { ...data, imports: [...entityImports(model), ...entityRelationImports(model)], fields: renderFields(model), ...relationRenderData(model) },
+    { projectRoot },
+  );
   const port = renderTemplate('repository-port', { ...data }, { projectRoot });
-  return [
+  const files: GeneratedFile[] = [
     { path: `src/domain/${kebabName}/entity/${kebabName}.entity.ts`, content: entity },
     { path: `src/domain/${kebabName}/repository/${kebabName}.repository.port.ts`, content: port },
   ];
+  for (const child of relationRenderData(model).childEntities) {
+    files.push({
+      path: `src/domain/${kebabName}/entity/${child.kebabChild}.entity.ts`,
+      content: renderTemplate(
+        'child-entity',
+        {
+          childName: child.childName,
+          parentKebab: child.parentKebab,
+          parentCamel: child.parentCamel,
+          fields: (model.relations.find((r) => r.target === child.childName)!.fields ?? []).map((f) => ({
+            name: f.name,
+            tsType: f.type === 'enum' ? enumUnionType(f) : fieldTsType(f),
+            required: f.required,
+          })),
+        },
+        { projectRoot },
+      ),
+    });
+  }
+  return files;
 }
 
 function infrastructureSlice(model: DomainModuleModel, data: Record<string, unknown>, projectRoot: string): GeneratedFile[] {
   const kebabName = data.kebabName as string;
   const driver = getOrmDriver(model.orm);
-  const implData = { ...data, columns: persistenceColumns(model) };
+  const implData = { ...data, columns: persistenceColumns(model), ...relationRenderData(model) };
   const impl = renderTemplate(driver.templates.repositoryImpl, implData, { projectRoot });
   const mapperData = {
     ...data,
@@ -300,6 +384,7 @@ function infrastructureSlice(model: DomainModuleModel, data: Record<string, unkn
       })),
     domainArgs: mapperDomainArgs(model),
     persistenceArgs: mapperPersistenceArgs(model),
+    ...relationRenderData(model),
   };
   const mapper = renderTemplate(driver.templates.mapper, mapperData, { projectRoot });
   const moduleData = {
@@ -579,6 +664,15 @@ function entrypointsSlice(model: DomainModuleModel, data: Record<string, unknown
 
 export function generateDomainModule(projectRoot: string, model: DomainModuleModel, opts: WriteOptions = {}): GeneratedFile[] {
   loadDddrc(projectRoot); // throws if project has no .dddrc
+  for (const r of model.relations) {
+    const targetDir = path.join(projectRoot, 'src/domain', kebabCase(r.target));
+    if (!fs.existsSync(targetDir)) {
+      console.warn(
+        `Warning: relation "${r.name}" targets module "${r.target}" which does not exist yet. ` +
+        `Generate it to satisfy layer rules (verify will flag until it exists).`,
+      );
+    }
+  }
   const data = {
     name: model.name,
     kebabName: kebabCase(model.name),

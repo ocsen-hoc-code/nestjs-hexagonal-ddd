@@ -10,6 +10,9 @@ export class {{name}}Mapper {
 {{#each domainArgs}}
       {{name}}: {{value}},
 {{/each}}
+{{#each relationDomainArgs}}
+      {{name}}: {{value}},
+{{/each}}
     });
   }
 
@@ -17,6 +20,9 @@ export class {{name}}Mapper {
     const p = new {{name}}Persistence();
     p.id = entity.id;
 {{#each persistenceArgs}}
+    p.{{name}} = {{value}};
+{{/each}}
+{{#each relationPersistenceArgs}}
     p.{{name}} = {{value}};
 {{/each}}
     return p;
