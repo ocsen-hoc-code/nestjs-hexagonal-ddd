@@ -53,8 +53,9 @@ function renderFields(model: DomainModuleModel): Array<FieldModel & { tsType: st
 
 function entityImports(model: DomainModuleModel): Array<{ statement: string }> {
   const imports: Array<{ statement: string }> = [
-    { statement: `{ AggregateRoot } from '../shared/aggregate-root'` },
-    { statement: `{ DomainException } from '../shared/domain-exception'` },
+    // entity files live at src/domain/<mod>/entity/ — two levels up to src/domain/shared
+    { statement: `{ AggregateRoot } from '../../shared/aggregate-root'` },
+    { statement: `{ DomainException } from '../../shared/domain-exception'` },
   ];
   for (const f of model.fields) {
     if (f.type === 'enum') {
@@ -151,7 +152,7 @@ function handlerCreateArgs(fields: Array<FieldModel & { tsType: string }>, model
   for (const f of fields) {
     if (f.type === 'value-object') {
       const subs = flattenedVoColumns(f, model);
-      args.push({ name: f.name, value: `new ${f.valueObject}(${subs.map((s) => `command.${s.name}`).join(', ')})` });
+      args.push({ name: f.name, value: `${f.valueObject}.of(${subs.map((s) => `command.${s.name}`).join(', ')})` });
     } else if (f.type === 'enum') {
       args.push({ name: f.name, value: `command.${f.name} as ${f.tsType}` });
     } else {
@@ -292,9 +293,10 @@ function infrastructureSlice(model: DomainModuleModel, data: Record<string, unkn
       .filter((f) => f.type === 'value-object')
       .map((f) => ({
         vo: f.valueObject,
+        // repository files live at src/infrastructure/<mod>/repository/ — three levels up to src
         path: SHARED_VO_FIELDS[f.valueObject!]
-          ? `../../../../domain/shared/value-object/${kebabCase(f.valueObject!)}.vo`
-          : `../../../../domain/${kebabName}/value-object/${kebabCase(f.valueObject!)}.vo`,
+          ? `../../../domain/shared/value-object/${kebabCase(f.valueObject!)}.vo`
+          : `../../../domain/${kebabName}/value-object/${kebabCase(f.valueObject!)}.vo`,
       })),
     domainArgs: mapperDomainArgs(model),
     persistenceArgs: mapperPersistenceArgs(model),
@@ -321,7 +323,7 @@ function mapperDomainArgs(model: DomainModuleModel): Array<{ name: string; value
   for (const f of model.fields) {
     if (f.type === 'value-object') {
       const subs = flattenedVoColumns(f, model);
-      args.push({ name: f.name, value: `new ${f.valueObject}(${subs.map((s) => `p.${s.name}`).join(', ')})` });
+      args.push({ name: f.name, value: `${f.valueObject}.of(${subs.map((s) => `p.${s.name}`).join(', ')})` });
     } else {
       args.push({ name: f.name, value: `p.${f.name}` });
     }

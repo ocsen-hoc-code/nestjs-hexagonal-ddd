@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Column, Entity, PrimaryColumn, Repository } from 'typeorm';
-import { {{name}} } from '../../../../domain/{{kebabName}}/entity/{{kebabName}}.entity';
-import { {{name}}RepositoryPort } from '../../../../domain/{{kebabName}}/repository/{{kebabName}}.repository.port';
+import { {{name}} } from '../../../domain/{{kebabName}}/entity/{{kebabName}}.entity';
+import { {{name}}RepositoryPort } from '../../../domain/{{kebabName}}/repository/{{kebabName}}.repository.port';
 import { {{name}}Mapper } from './{{kebabName}}.mapper';
 
 @Entity('{{snakePlural}}')

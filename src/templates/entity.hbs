@@ -1,12 +1,19 @@
 {{> imports imports=this.imports}}
 export class {{name}} extends AggregateRoot {
+{{#each fields}}
+  private _{{name}}: {{tsType}};
+{{/each}}
+
   private constructor(
 {{#each fields}}
-    private {{name}}: {{tsType}},
+    {{name}}: {{tsType}},
 {{/each}}
     id?: string,
   ) {
     super(id);
+{{#each fields}}
+    this._{{name}} = {{name}};
+{{/each}}
   }
 
   public static create(params: {
@@ -45,7 +52,7 @@ export class {{name}} extends AggregateRoot {
   }>): void {
 {{#each fields}}
     if (params.{{name}} !== undefined) {
-      this.{{name}} = params.{{name}};
+      this._{{name}} = params.{{name}};
     }
 {{/each}}
     this.validate();
@@ -54,7 +61,7 @@ export class {{name}} extends AggregateRoot {
   public validate(): void {
 {{#each fields}}
 {{#if required}}
-    if (this.{{name}} === undefined || this.{{name}} === null) {
+    if (this._{{name}} === undefined || this._{{name}} === null) {
       throw new DomainException('{{name}} is required');
     }
 {{/if}}
@@ -63,7 +70,7 @@ export class {{name}} extends AggregateRoot {
 
 {{#each fields}}
   public get {{name}}(): {{tsType}} {
-    return this.{{name}};
+    return this._{{name}};
   }
 {{/each}}
 }

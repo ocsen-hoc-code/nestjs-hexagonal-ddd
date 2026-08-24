@@ -134,7 +134,7 @@ describe('generateDomainModule (typeorm, DI)', () => {
     );
     const files = generateDomainModule(root, model);
     const dto = fs.readFileSync(path.join(root, 'src/entrypoints/http/post/create-post.dto.ts'), 'utf-8');
-    expect(dto).toContain('publishedAt: string;');
+    expect(dto).toContain('publishedAt!: string;');
     expect(dto).toContain('@IsDateString()');
     expect(dto).toContain('@Matches(/^[A-Z]{3}$/)');
     const controller = fs.readFileSync(path.join(root, 'src/entrypoints/http/post/post.controller.ts'), 'utf-8');
@@ -187,12 +187,16 @@ describe('generateDomainModule (typeorm, DI)', () => {
     const entity = fs.readFileSync(path.join(root, 'src/domain/product/entity/product.entity.ts'), 'utf-8');
     expect(entity).toContain('import { Money }');
     expect(entity).toContain('import { Category }');
+    expect(entity).toContain("import { AggregateRoot } from '../../shared/aggregate-root';");
+    // fields are private _x with public getters — no TS2300 duplicate identifiers
+    expect(entity).toContain('this._name = name;');
+    expect(entity).not.toContain('private name: string,');
 
     const createHandler = fs.readFileSync(
       path.join(root, 'src/application/product/handler/create-product.handler.ts'),
       'utf-8',
     );
-    expect(createHandler).toContain('new Money(command.price_amount, command.price_currency)');
+    expect(createHandler).toContain('Money.of(command.price_amount, command.price_currency)');
     expect(createHandler).toContain('command.category as Category');
     expect(createHandler).toContain('new ProductCreated');
     // handler imports must point at the files that were actually generated
@@ -211,9 +215,18 @@ describe('generateDomainModule (typeorm, DI)', () => {
     const dto = fs.readFileSync(path.join(root, 'src/entrypoints/http/product/create-product.dto.ts'), 'utf-8');
     expect(dto).toContain("@IsIn(['electronics', 'clothing'])");
     expect(dto).not.toContain('@IsEnum');
+    // strictPropertyInitialization: definite-assignment assertion on every property
+    expect(dto).toContain('name!: string;');
 
     const updateDto = fs.readFileSync(path.join(root, 'src/entrypoints/http/product/update-product.dto.ts'), 'utf-8');
     expect(updateDto).toContain('@IsOptional()');
+
+    const repo = fs.readFileSync(
+      path.join(root, 'src/infrastructure/product/repository/product.repository.ts'),
+      'utf-8',
+    );
+    // cross-layer imports from src/infrastructure/<mod>/repository/ need exactly ../../../domain
+    expect(repo).toContain("from '../../../domain/product/entity/product.entity'");
 
     assertParses(files);
   });

@@ -48,10 +48,14 @@ describe('generateDomainModule — rich model (enums, value objects, events)', (
   it('renders entity with enum + shared VO imports and getters', () => {
     const files = generateDomainModule(root, model, { dryRun: true });
     const entity = contentOf(files, 'src/domain/post/entity/post.entity.ts');
-    expect(entity).toContain("import { AggregateRoot } from '../shared/aggregate-root';");
+    expect(entity).toContain("import { AggregateRoot } from '../../shared/aggregate-root';");
+    expect(entity).toContain("import { DomainException } from '../../shared/domain-exception';");
     expect(entity).toContain("import { Money } from '../../shared/value-object/money.vo';");
     expect(entity).toContain("import { Status } from '../enum/status.enum';");
     expect(entity).toContain('public get price(): Money');
+    expect(entity).toContain('this._title = title;');
+    // no parameter-property/getter duplicates (TS2300): fields are private _x with public getters
+    expect(entity).not.toContain('private title: string,');
     expect(entity).toContain("throw new DomainException('title is required');");
     expect(entity).not.toContain('@nestjs');
   });
@@ -59,11 +63,11 @@ describe('generateDomainModule — rich model (enums, value objects, events)', (
   it('flattens VO fields into DTO, command, persistence and response', () => {
     const files = generateDomainModule(root, model, { dryRun: true });
     const dto = contentOf(files, 'src/entrypoints/http/post/create-post.dto.ts');
-    expect(dto).toContain('price_amount: number;');
-    expect(dto).toContain('price_currency: string;');
+    expect(dto).toContain('price_amount!: number;');
+    expect(dto).toContain('price_currency!: string;');
     expect(dto).toContain('@IsNotEmpty()\n  @IsNumber()');
     expect(dto).toContain('@IsIn([\'draft\', \'published\'])');
-    expect(dto).toContain('publishedAt: string;');
+    expect(dto).toContain('publishedAt!: string;');
     expect(dto).toContain('@IsDateString()');
     expect(dto).toContain('@Matches(/^[a-z]+$/)');
     expect(dto).toContain('@Min(3)');
@@ -91,7 +95,7 @@ describe('generateDomainModule — rich model (enums, value objects, events)', (
   it('assembles VOs and casts enums in the create handler, emits events', () => {
     const files = generateDomainModule(root, model, { dryRun: true });
     const handler = contentOf(files, 'src/application/post/handler/create-post.handler.ts');
-    expect(handler).toContain('price: new Money(command.price_amount, command.price_currency),');
+    expect(handler).toContain('price: Money.of(command.price_amount, command.price_currency),');
     expect(handler).toContain('status: command.status as Status,');
     expect(handler).toContain(
       'entity.addEvent(new PostCreated({ id: entity.id, title: entity.title, status: entity.status, publishedAt: entity.publishedAt, active: entity.active, views: entity.views }));',
@@ -103,10 +107,10 @@ describe('generateDomainModule — rich model (enums, value objects, events)', (
   it('maps flattened VO columns both directions', () => {
     const files = generateDomainModule(root, model, { dryRun: true });
     const mapper = contentOf(files, 'src/infrastructure/post/repository/post.mapper.ts');
-    expect(mapper).toContain('price: new Money(p.price_amount, p.price_currency),');
+    expect(mapper).toContain('price: Money.of(p.price_amount, p.price_currency),');
     expect(mapper).toContain('p.price_amount = entity.price.amount;');
     expect(mapper).toContain('p.price_currency = entity.price.currency;');
-    expect(mapper).toContain("import { Money } from '../../../../domain/shared/value-object/money.vo';");
+    expect(mapper).toContain("import { Money } from '../../../domain/shared/value-object/money.vo';");
   });
 
   it('renders module providers with handler and controller route with plural', () => {
@@ -134,8 +138,8 @@ describe('generateDomainModule — rich model (enums, value objects, events)', (
     const entity = contentOf(files, 'src/domain/customer/entity/customer.entity.ts');
     expect(entity).toContain("import { Address } from '../value-object/address.vo';");
     const mapper = contentOf(files, 'src/infrastructure/customer/repository/customer.mapper.ts');
-    expect(mapper).toContain("import { Address } from '../../../../domain/customer/value-object/address.vo';");
-    expect(mapper).toContain('address: new Address(p.address_street, p.address_zip),');
+    expect(mapper).toContain("import { Address } from '../../../domain/customer/value-object/address.vo';");
+    expect(mapper).toContain('address: Address.of(p.address_street, p.address_zip),');
   });
 
   it('overwrites existing files with force', async () => {
