@@ -245,7 +245,7 @@ nestjs-hexagonal-ddd verify [--module <name>] [--format text|json|junit]
 ```
 
 - Loads `.dddrc`; determines each `.ts` file's layer from its path under the configured layer roots; skips `node_modules`, `dist`, `test` unless under a configured layer.
-- ts-morph: one `Project` instance for all files; resolves relative imports and tsconfig path aliases; validates each import against `importRules`.
+- ts-morph: one `Project` instance for all files; resolves relative imports (`.ts`/`index.ts`) and validates each import against `importRules`. **v1.0 limitations (recorded rulings):** non-relative (tsconfig-alias) imports are treated as external and not resolved — generated code uses relative imports only; same-layer imports are always allowed; type-only imports (`import type`) are exempt because they carry no runtime dependency; dynamic `import()` / `require()` are not analyzed.
 - Secondary rule (warning level): application-layer imports resolving to a file matching `infrastructure/**/*repository.ts` (an implementation) → "Application should import the port" warning.
 - Output formats: `text` (spec 4.4 example format), `json` (array of violations with file/line/import/rule), `junit` (CI). Exit code 1 when any violation exists, 0 otherwise. No `.dddrc` → exit 1 with guidance to run `init` or create the file.
 
