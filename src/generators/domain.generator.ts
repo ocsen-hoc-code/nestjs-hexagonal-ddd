@@ -382,6 +382,15 @@ function infrastructureSlice(model: DomainModuleModel, data: Record<string, unkn
           ? `../../../domain/shared/value-object/${kebabCase(f.valueObject!)}.vo`
           : `../../../domain/${kebabName}/value-object/${kebabCase(f.valueObject!)}.vo`,
       })),
+    // prisma mapper casts non-required enum columns to the domain enum type, so import it
+    enumImports: model.orm === 'prisma'
+      ? model.fields
+          .filter((f) => f.type === 'enum' && !f.required)
+          .map((f) => ({
+            name: pascalCase(f.name),
+            path: `../../../domain/${kebabName}/enum/${kebabCase(f.name)}.enum`,
+          }))
+      : [],
     domainArgs: mapperDomainArgs(model),
     persistenceArgs: mapperPersistenceArgs(model),
     ...relationRenderData(model),
@@ -405,12 +414,17 @@ function infrastructureSlice(model: DomainModuleModel, data: Record<string, unkn
 
 function mapperDomainArgs(model: DomainModuleModel): Array<{ name: string; value: string }> {
   const args: Array<{ name: string; value: string }> = [];
+  const prisma = model.orm === 'prisma';
   for (const f of model.fields) {
     if (f.type === 'value-object') {
       const subs = flattenedVoColumns(f, model);
-      args.push({ name: f.name, value: `${f.valueObject}.of(${subs.map((s) => `p.${s.name}`).join(', ')})` });
+      // Prisma marks non-required columns nullable (T | null); domain types are non-null, so cast
+      const col = (s: { name: string; type: string }): string =>
+        prisma && !f.required ? `p.${s.name} as ${s.type}` : `p.${s.name}`;
+      args.push({ name: f.name, value: `${f.valueObject}.of(${subs.map(col).join(', ')})` });
     } else {
-      args.push({ name: f.name, value: `p.${f.name}` });
+      // Prisma marks non-required columns nullable (T | null); domain types are non-null, so cast
+      args.push({ name: f.name, value: prisma && !f.required ? `p.${f.name} as ${fieldTsType(f)}` : `p.${f.name}` });
     }
   }
   return args;

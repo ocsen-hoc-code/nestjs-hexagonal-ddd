@@ -12,7 +12,7 @@ export class {{name}}Repository implements {{name}}RepositoryPort {
   ) {}
 
   public async save(entity: {{name}}): Promise<void> {
-    await this.prisma.{{camelPlural}}.upsert({
+    await this.prisma.{{camelCase name}}.upsert({
       where: { id: entity.id },
       create: this.mapper.toPersistence(entity),
       update: this.mapper.toPersistence(entity),
@@ -20,16 +20,16 @@ export class {{name}}Repository implements {{name}}RepositoryPort {
   }
 
   public async findById(id: string): Promise<{{name}} | null> {
-    const row = await this.prisma.{{camelPlural}}.findUnique({ where: { id } });
+    const row = await this.prisma.{{camelCase name}}.findUnique({ where: { id } });
     return row ? this.mapper.toDomain(row) : null;
   }
 
   public async findAll(): Promise<{{name}}[]> {
-    const rows = await this.prisma.{{camelPlural}}.findMany();
+    const rows = await this.prisma.{{camelCase name}}.findMany();
     return rows.map((row) => this.mapper.toDomain(row));
   }
 
   public async delete(id: string): Promise<void> {
-    await this.prisma.{{camelPlural}}.delete({ where: { id } }).catch(() => undefined);
+    await this.prisma.{{camelCase name}}.delete({ where: { id } }).catch(() => undefined);
   }
 }

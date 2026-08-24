@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { {{name}} as {{name}}Model } from '@prisma/client';
 import { {{name}} } from '../../../domain/{{kebabName}}/entity/{{kebabName}}.entity';
 {{#each voImports}}import { {{vo}} } from '{{path}}';
+{{/each}}{{#each enumImports}}import { {{name}} } from '{{path}}';
 {{/each}}
 
 export class {{name}}Mapper {
