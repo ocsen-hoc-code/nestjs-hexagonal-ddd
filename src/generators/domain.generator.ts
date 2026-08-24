@@ -627,7 +627,9 @@ function entrypointsSlice(model: DomainModuleModel, data: Record<string, unknown
   }, { projectRoot });
   const { properties: respProps, fromArgs } = responseProperties(fields, model);
   const response = renderTemplate('response-dto', {
-    imports: [{ statement: `{ ${name} } from '../../../domain/${kebabName}/entity/${kebabName}.entity'` }],
+    // the entity is used only as a type in from() — type-only import keeps entrypoints free of
+    // runtime domain dependencies (verify treats import type as non-violating)
+    imports: [{ statement: `type { ${name} } from '../../../domain/${kebabName}/entity/${kebabName}.entity'` }],
     className: responseDtoName,
     entityName: name,
     properties: respProps,
@@ -638,7 +640,7 @@ function entrypointsSlice(model: DomainModuleModel, data: Record<string, unknown
       ? [
           { statement: `{ CommandBus, QueryBus } from '@nestjs/cqrs'` },
           { statement: `{ Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'` },
-          { statement: `{ ${name} } from '../../../domain/${kebabName}/entity/${kebabName}.entity'` },
+          { statement: `type { ${name} } from '../../../domain/${kebabName}/entity/${kebabName}.entity'` },
           ...['Create', 'Update', 'Delete'].map((h) => ({
             statement: `{ ${h}${name}Command } from '../../../application/${kebabName}/command/${kebabCase(h)}-${kebabName}.command'`,
           })),
