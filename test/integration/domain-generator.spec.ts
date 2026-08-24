@@ -179,6 +179,11 @@ describe('generateDomainModule (typeorm, DI)', () => {
       expect(relative.has(path.join(expected))).toBe(true);
     }
 
+    const enumFile = fs.readFileSync(path.join(root, 'src/domain/product/enum/category.enum.ts'), 'utf-8');
+    expect(enumFile).toContain('as const');
+    expect(enumFile).toContain('export type Category');
+    expect(enumFile).toContain("Electronics: 'electronics'");
+
     const entity = fs.readFileSync(path.join(root, 'src/domain/product/entity/product.entity.ts'), 'utf-8');
     expect(entity).toContain('import { Money }');
     expect(entity).toContain('import { Category }');
@@ -192,6 +197,9 @@ describe('generateDomainModule (typeorm, DI)', () => {
     expect(createHandler).toContain('new ProductCreated');
     // handler imports must point at the files that were actually generated
     expect(createHandler).toContain("from '../command/create-product.command'");
+
+    const eventFile = fs.readFileSync(path.join(root, 'src/domain/product/event/product-created.event.ts'), 'utf-8');
+    expect(eventFile).toContain("category: 'electronics' | 'clothing';");
 
     const controller = fs.readFileSync(path.join(root, 'src/entrypoints/http/product/product.controller.ts'), 'utf-8');
     expect(controller).toContain("@Patch(':id')");

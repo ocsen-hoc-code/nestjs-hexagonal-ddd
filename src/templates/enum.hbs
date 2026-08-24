@@ -1,5 +1,7 @@
-export enum {{name}} {
-{{#each values}}
-  {{this}} = '{{this}}',
+export const {{name}} = {
+{{#each members}}
+  {{key}}: '{{value}}',
 {{/each}}
-}
+} as const;
+
+export type {{name}} = (typeof {{name}})[keyof typeof {{name}}];

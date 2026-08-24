@@ -227,7 +227,13 @@ function enumSlice(model: DomainModuleModel, projectRoot: string): GeneratedFile
       path: `src/domain/${kebabCase(model.name)}/enum/${kebabCase(f.name)}.enum.ts`,
       content: renderTemplate(
         'enum',
-        { name: pascalCase(f.name), values: f.enumValues!.map((v) => pascalCase(v)) },
+        {
+          name: pascalCase(f.name),
+          // PascalCase member keys mapped to the RAW (lowercase) values so the
+          // const-object type equals the literal union used in DTOs, events,
+          // response DTOs, and persistence columns.
+          members: f.enumValues!.map((v) => ({ key: pascalCase(v), value: v })),
+        },
         { projectRoot },
       ),
     }));
