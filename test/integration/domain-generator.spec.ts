@@ -388,3 +388,48 @@ describe('generateDomainModule (typeorm, DI)', () => {
     log.mockRestore();
   });
 });
+
+async function scaffoldPrisma(): Promise<string> {
+  const dir = tmpRoot();
+  await generateProject(path.join(dir, 'app'), {
+    projectName: 'app', orm: 'prisma', cqrs: false, git: false, install: false, force: false,
+  });
+  return path.join(dir, 'app');
+}
+
+describe('generateDomainModule (prisma)', () => {
+  it('generates a prisma repository and merges the schema', async () => {
+    const root = await scaffoldPrisma();
+    const model = buildDomainModuleFromConfig(
+      {
+        fields: [
+          { name: 'name', type: 'string', required: true },
+          { name: 'price', type: 'value-object', valueObject: 'Money', required: true },
+          { name: 'category', type: 'enum', values: ['electronics', 'clothing'] },
+        ],
+        crud: true,
+      },
+      'product',
+      { orm: 'prisma', cqrs: false, crud: true },
+    );
+    const files = generateDomainModule(root, model);
+    const repo = files.find((f) => f.path.endsWith('product.repository.ts'));
+    expect(repo?.content).toContain('PrismaService');
+    expect(repo?.content).toContain('this.prisma.product');
+    const schema = fs.readFileSync(path.join(root, 'prisma/schema.prisma'), 'utf-8');
+    expect(schema).toContain('model Product');
+    expect(schema).toContain('price_amount Float');
+    expect(schema).toContain('enum Category');
+    assertParses(files);
+  });
+
+  it('does not merge the schema in dry-run mode', async () => {
+    const root = await scaffoldPrisma();
+    const model = buildDomainModuleFromConfig({ fields: [{ name: 'name', type: 'string' }], crud: true }, 'thing', {
+      orm: 'prisma', cqrs: false, crud: true,
+    });
+    generateDomainModule(root, model, { dryRun: true });
+    const schema = fs.readFileSync(path.join(root, 'prisma/schema.prisma'), 'utf-8');
+    expect(schema).not.toContain('model Thing');
+  });
+});

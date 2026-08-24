@@ -1,0 +1,15 @@
+{{> imports imports=this.imports}}
+@Module({
+{{#if cqrs}}
+  imports: [CqrsModule],
+{{/if}}
+  providers: [
+    {{name}}Mapper,
+    {{name}}Repository,
+    { provide: {{SCREAMING_NAME}}_REPOSITORY_PORT, useClass: {{name}}Repository },
+{{#each handlerNames}}
+    {{this}},
+{{/each}}
+  ],
+})
+export class {{name}}Module {}

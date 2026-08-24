@@ -43,7 +43,7 @@ export function enumUnionType(field: FieldModel): string {
   return field.enumValues!.map((v) => `'${v}'`).join(' | ');
 }
 
-function flattenedVoColumns(field: FieldModel, model: DomainModuleModel): Array<{ name: string; type: 'string' | 'number' }> {
+export function flattenedVoColumns(field: FieldModel, model: DomainModuleModel): Array<{ name: string; type: 'string' | 'number' }> {
   return voFieldsFor(model, field.valueObject!).map((vf) => ({ name: `${field.name}_${vf.name}`, type: vf.type }));
 }
 
@@ -444,7 +444,9 @@ function moduleImports(model: DomainModuleModel): Array<{ statement: string }> {
     imports.push({ statement: `{ CqrsModule } from '@nestjs/cqrs'` });
   }
   imports.push(
-    { statement: `{ ${name}Persistence, ${name}Repository } from '../repository/${kebabName}.repository'` },
+    { statement: model.orm === 'typeorm'
+        ? `{ ${name}Persistence, ${name}Repository } from '../repository/${kebabName}.repository'`
+        : `{ ${name}Repository } from '../repository/${kebabName}.repository'` },
     { statement: `{ ${name}Mapper } from '../repository/${kebabName}.mapper'` },
     { statement: `{ ${snakeCase(name).toUpperCase()}_REPOSITORY_PORT } from '../../../domain/${kebabName}/repository/${kebabName}.repository.port'` },
   );
@@ -702,6 +704,7 @@ export function generateDomainModule(projectRoot: string, model: DomainModuleMod
     name: model.name,
     kebabName: kebabCase(model.name),
     kebabPlural: kebabCase(pluralize(model.name)),
+    camelPlural: camelCase(pluralize(model.name)),
     snakePlural: snakeCase(pluralize(model.name)),
     SCREAMING_NAME: snakeCase(model.name).toUpperCase(),
     fields: model.fields,
@@ -730,6 +733,7 @@ export function generateDomainModule(projectRoot: string, model: DomainModuleMod
       `${model.name}Module`,
       `./infrastructure/${kebabCase(model.name)}/config/${kebabCase(model.name)}.module`,
     );
+    getOrmDriver(model.orm).mergeSchema?.(projectRoot, model);
   }
   return files;
 }
