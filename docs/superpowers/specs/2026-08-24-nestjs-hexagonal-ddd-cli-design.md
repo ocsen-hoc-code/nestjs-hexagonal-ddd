@@ -223,7 +223,7 @@ src/entrypoints/http/<kebab-name>/
   - many-to-many: id-list reference on the owning side.
   - Persistence (v1.0): id-reference columns only — one-to-one `<name>Id` column; one-to-many child table with `<parent>Id` column (children NOT hydrated by the mapper); many-to-many JSON string column.
   - Target module not yet generated → print a warning naming the missing module; code is still generated (verify will flag until the module exists).
-- **Enums**: TS enum in `src/domain/<module>/enum/`, `IsEnum` on DTOs; TypeORM column `type: 'enum'`; Prisma `enum` block appended to schema.
+- **Enums**: const-object enum (`export const X = {...} as const; export type X = ...`) in `src/domain/<module>/enum/` — union-type compatible so entrypoints/persistence/event payloads can use the literal union without importing domain (TS `enum` is nominal and fails TS2322 when assigned to literal unions; Prisma's own generated enums use the same const-object pattern). DTOs validate with `@IsIn`; TypeORM column `type: 'text'`; Prisma `enum` block appended to schema.
 - **Registration**: `module-registrar.ts` imports the infrastructure module into `app.module.ts` via ts-morph (no text concatenation).
 
 ### 3.3 `generate use-case <Name> --module <module>`
