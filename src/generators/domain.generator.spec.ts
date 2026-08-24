@@ -63,7 +63,9 @@ describe('generateDomainModule — rich model (enums, value objects, events)', (
     expect(dto).toContain('price_currency: string;');
     expect(dto).toContain('@IsNotEmpty()\n  @IsNumber()');
     expect(dto).toContain('@IsIn([\'draft\', \'published\'])');
+    expect(dto).toContain('publishedAt: string;');
     expect(dto).toContain('@IsDateString()');
+    expect(dto).toContain('@Matches(/^[a-z]+$/)');
     expect(dto).toContain('@Min(3)');
     expect(dto).toContain('@Max(100)');
     expect(dto).toContain('@IsOptional()');
@@ -115,6 +117,7 @@ describe('generateDomainModule — rich model (enums, value objects, events)', (
     const controller = contentOf(files, 'src/entrypoints/http/post/post.controller.ts');
     expect(controller).toContain("@Controller('posts')");
     expect(controller).toContain('dto.price_amount,');
+    expect(controller).toContain('new Date(dto.publishedAt)');
   });
 
   it('supports module-level value objects with their own import paths', async () => {

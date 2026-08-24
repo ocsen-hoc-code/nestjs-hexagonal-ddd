@@ -103,7 +103,8 @@ function dtoDecorators(field: FieldModel): string[] {
   else decos.unshift('@IsOptional()');
   if (field.validation?.min !== undefined) decos.push(`@Min(${field.validation.min})`);
   if (field.validation?.max !== undefined) decos.push(`@Max(${field.validation.max})`);
-  if (field.validation?.pattern !== undefined) decos.push(`@Matches(${field.validation.pattern})`);
+  // pattern config values are regex SOURCE strings (no slashes); wrap them in a regex literal
+  if (field.validation?.pattern !== undefined) decos.push(`@Matches(/${field.validation.pattern}/)`);
   return decos;
 }
 
@@ -165,6 +166,9 @@ function dtoToCommandArgs(fields: Array<FieldModel & { tsType: string }>, model:
   for (const f of fields) {
     if (f.type === 'value-object') {
       for (const sub of flattenedVoColumns(f, model)) args.push(`dto.${sub.name}`);
+    } else if (f.type === 'Date') {
+      // DTO carries Date fields as ISO strings (@IsDateString) while the command param is Date
+      args.push(`new Date(dto.${f.name})`);
     } else {
       args.push(`dto.${f.name}`);
     }

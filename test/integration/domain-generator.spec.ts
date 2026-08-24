@@ -107,4 +107,28 @@ describe('generateDomainModule (typeorm, DI)', () => {
     expect(files.length).toBeGreaterThan(0);
     expect(fs.existsSync(path.join(root, 'src/domain/post/entity/post.entity.ts'))).toBe(false);
   });
+
+  it('renders Date fields and @Matches patterns as compilable code', async () => {
+    const root = await scaffold();
+    const model = buildDomainModuleFromConfig(
+      {
+        fields: [
+          { name: 'title', type: 'string', required: true },
+          { name: 'publishedAt', type: 'Date', required: false },
+          { name: 'code', type: 'string', pattern: '^[A-Z]{3}$' },
+        ],
+        crud: true,
+      },
+      'post',
+      { orm: 'typeorm', cqrs: false, crud: true },
+    );
+    const files = generateDomainModule(root, model);
+    const dto = fs.readFileSync(path.join(root, 'src/entrypoints/http/post/create-post.dto.ts'), 'utf-8');
+    expect(dto).toContain('publishedAt: string;');
+    expect(dto).toContain('@IsDateString()');
+    expect(dto).toContain('@Matches(/^[A-Z]{3}$/)');
+    const controller = fs.readFileSync(path.join(root, 'src/entrypoints/http/post/post.controller.ts'), 'utf-8');
+    expect(controller).toContain('new Date(dto.publishedAt)');
+    assertParses(files);
+  });
 });
