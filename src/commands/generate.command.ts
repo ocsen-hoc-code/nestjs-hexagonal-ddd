@@ -5,6 +5,10 @@ import { loadDddrc, writeDddrc } from '../config/dddrc';
 import { buildDomainModuleFromConfig, DomainConfigInput } from '../generators/model/from-config';
 import { generateDomainModule } from '../generators/domain.generator';
 import { ensureCqrsModuleImported } from '../generators/module-registrar';
+import { UseCaseModel } from '../generators/model/module-model';
+import { parseFieldsSpec } from '../generators/model/use-case-parse';
+import { generateUseCase } from '../generators/use-case.generator';
+import { pascalCase } from '../utils/string.utils';
 
 export function enableCqrs(projectRoot: string): void {
   const dddrc = loadDddrc(projectRoot);
@@ -47,6 +51,34 @@ export function registerGenerateCommand(program: Command): void {
         }
       } else {
         console.log(`Generated ${files.length} files for domain ${name}.`);
+      }
+    });
+  generate
+    .command('use-case')
+    .argument('<name>', 'use case name, e.g. CancelOrder')
+    .requiredOption('--module <name>', 'target module, e.g. order')
+    .option('--event [name]', 'generate an associated domain event (event name)')
+    .option('--fields <spec>', 'command fields: "orderId:string,reason:string"')
+    .option('--return', 'generate a Query instead of a Command (reads data)')
+    .option('--dry-run', 'preview output')
+    .action(async (name: string, opts: { module: string; event?: string | boolean; fields?: string; return?: boolean; dryRun: boolean }) => {
+      const dddrc = loadDddrc(process.cwd());
+      if (opts.event !== undefined && opts.event === true) {
+        throw new Error('--event requires the event name in non-interactive mode, e.g. --event OrderCancelled');
+      }
+      const model: UseCaseModel = {
+        name: pascalCase(name),
+        module: pascalCase(opts.module),
+        fields: opts.fields ? parseFieldsSpec(opts.fields) : [],
+        returnsData: !!opts.return,
+        eventName: typeof opts.event === 'string' ? pascalCase(opts.event) : undefined,
+        cqrs: dddrc.cqrs,
+      };
+      const files = generateUseCase(process.cwd(), model, { dryRun: opts.dryRun });
+      if (opts.dryRun) {
+        for (const f of files) console.log(`📄 ${f.path}\n---\n${f.content}\n---`);
+      } else {
+        console.log(`Generated ${files.length} files for use case ${model.name}.`);
       }
     });
 }

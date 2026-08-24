@@ -1,10 +1,12 @@
 {{> imports imports=this.imports}}
 @Injectable()
 export class {{className}} {
+{{#unless (eq mode 'custom')}}
   constructor(
     @Inject({{portToken}})
     private readonly repository: {{portInterface}},
   ) {}
+{{/unless}}
 
 {{#if (eq mode 'create')}}
   public async execute(command: {{commandName}}): Promise<{{returnType}}> {
@@ -48,6 +50,14 @@ export class {{className}} {
 {{#if (eq mode 'list')}}
   public async execute(query: {{queryName}}): Promise<{{returnType}}[]> {
     return this.repository.findAll();
+  }
+{{/if}}
+{{#if (eq mode 'custom')}}
+  public async execute(command: {{commandName}}): Promise<void> {
+{{customBody}}
+{{#if eventName}}
+    // TODO: emit the {{eventName}} domain event after the business logic runs
+{{/if}}
   }
 {{/if}}
 }

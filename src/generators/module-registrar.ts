@@ -30,6 +30,35 @@ export function registerNestModule(appModulePath: string, className: string, mod
   sourceFile.saveSync();
 }
 
+export function addProviderToModule(nestModulePath: string, providerName: string, moduleSpecifier: string): void {
+  const project = new Project({ skipAddingFilesFromTsConfig: true });
+  const sourceFile = project.addSourceFileAtPath(nestModulePath);
+  // Idempotent: skip the import if the moduleSpecifier + provider pair already exists
+  const existingImport = sourceFile.getImportDeclaration((d) => d.getModuleSpecifierValue() === moduleSpecifier);
+  if (existingImport) {
+    if (!existingImport.getNamedImports().some((ni) => ni.getName() === providerName)) {
+      existingImport.addNamedImport(providerName);
+    }
+  } else {
+    sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [providerName] });
+  }
+  const classDecl = sourceFile.getClasses()[0];
+  const decorator = classDecl?.getDecorator('Module');
+  if (!decorator) throw new Error(`@Module decorator not found in ${nestModulePath}`);
+  const obj = decorator.getArguments()[0].asKindOrThrow(SyntaxKind.ObjectLiteralExpression) as ObjectLiteralExpression;
+  const providersProp = obj.getProperty('providers') as PropertyAssignment | undefined;
+  if (!providersProp) {
+    obj.addPropertyAssignment({ name: 'providers', initializer: `[${providerName}]` });
+  } else {
+    const arrayLiteral = providersProp.getInitializerOrThrow() as ArrayLiteralExpression;
+    // Idempotent: skip the element if it is already present
+    if (!arrayLiteral.getElements().some((e) => e.getText() === providerName)) {
+      arrayLiteral.addElement(providerName);
+    }
+  }
+  sourceFile.saveSync();
+}
+
 export function ensureCqrsModuleImported(appModulePath: string): void {
   const project = new Project({ skipAddingFilesFromTsConfig: true });
   const sourceFile = project.addSourceFileAtPath(appModulePath);
