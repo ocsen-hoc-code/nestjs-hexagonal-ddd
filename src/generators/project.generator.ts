@@ -51,6 +51,7 @@ const INIT_FILES: Array<[string, string]> = [
   ['.gitignore.hbs', '.gitignore'],
   ['jest.config.js.hbs', 'jest.config.js'],
   ['prisma/schema.prisma.hbs', 'prisma/schema.prisma'],
+  ['prisma/.env.example.hbs', '.env.example'],
   ['prisma/prisma.service.ts.hbs', 'src/infrastructure/prisma/prisma.service.ts'],
   ['prisma/prisma.module.ts.hbs', 'src/infrastructure/prisma/prisma.module.ts'],
 ];

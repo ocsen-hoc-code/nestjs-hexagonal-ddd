@@ -418,12 +418,12 @@ function mapperDomainArgs(model: DomainModuleModel): Array<{ name: string; value
   for (const f of model.fields) {
     if (f.type === 'value-object') {
       const subs = flattenedVoColumns(f, model);
-      // Prisma marks non-required columns nullable (T | null); domain types are non-null, so cast
+      // runtime NULL flows through as-is (compile-time cast only); optional columns are not null-checked by v1.0
       const col = (s: { name: string; type: string }): string =>
         prisma && !f.required ? `p.${s.name} as ${s.type}` : `p.${s.name}`;
       args.push({ name: f.name, value: `${f.valueObject}.of(${subs.map(col).join(', ')})` });
     } else {
-      // Prisma marks non-required columns nullable (T | null); domain types are non-null, so cast
+      // runtime NULL flows through as-is (compile-time cast only); optional columns are not null-checked by v1.0
       args.push({ name: f.name, value: prisma && !f.required ? `p.${f.name} as ${fieldTsType(f)}` : `p.${f.name}` });
     }
   }

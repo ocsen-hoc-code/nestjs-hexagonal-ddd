@@ -15,7 +15,7 @@ const FIXTURES = path.resolve(__dirname, '.fixtures');
 const RICH_CONFIG = {
   fields: [
     { name: 'name', type: 'string', required: true, min: 2 },
-    { name: 'price', type: 'value-object', valueObject: 'Money', required: true },
+    { name: 'price', type: 'value-object', valueObject: 'Money', required: false },
     { name: 'category', type: 'enum', values: ['electronics', 'clothing'] },
     { name: 'publishedAt', type: 'Date', required: false },
   ],

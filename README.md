@@ -30,7 +30,10 @@ classes under `src/domain/shared/` (`AggregateRoot`, `Entity`, `DomainEvent`, `V
 `DomainException`, `Money`, `Email`) — all pure TypeScript, no NestJS imports.
 
 - `--orm` — TypeORM (default) or Prisma (`prisma` + `@prisma/client`, `PrismaService`,
-  and `prisma/schema.prisma` scaffolded).
+  and `prisma/schema.prisma` scaffolded). The Prisma scaffold uses a PostgreSQL
+  datasource and requires a `DATABASE_URL` environment variable — copy
+  `.env.example` (scaffolded with the project) to `.env` and set your connection
+  string before running the app.
 - `--git` — `git init` + initial commit (fails gracefully without git identity).
 - `--install` — run `npm install` after scaffolding.
 - `--cqrs` — dispatch via `@nestjs/cqrs` instead of plain DI.
