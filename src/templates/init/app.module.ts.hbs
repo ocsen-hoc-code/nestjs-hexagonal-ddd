@@ -1,0 +1,24 @@
+import { Module } from '@nestjs/common';
+import { HealthController } from './entrypoints/http/health/health.controller';
+{{#if (eq orm 'typeorm')}}import { TypeOrmModule } from '@nestjs/typeorm';
+{{else}}import { PrismaModule } from './infrastructure/prisma/prisma.module';
+{{/if}}
+{{#if cqrs}}import { CqrsModule } from '@nestjs/cqrs';
+{{/if}}
+
+@Module({
+  imports: [
+{{#if (eq orm 'typeorm')}}    TypeOrmModule.forRoot({
+      type: 'sqlite',
+      database: 'dev.sqlite',
+      autoLoadEntities: true,
+      synchronize: true,
+    }),
+{{else}}    PrismaModule,
+{{/if}}
+{{#if cqrs}}    CqrsModule,
+{{/if}}
+  ],
+  controllers: [HealthController],
+})
+export class AppModule {}

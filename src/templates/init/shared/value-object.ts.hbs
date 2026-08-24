@@ -1,0 +1,9 @@
+export abstract class ValueObject {
+  public equals(other: ValueObject): boolean {
+    return JSON.stringify(this) === JSON.stringify(other);
+  }
+
+  public toString(): string {
+    return JSON.stringify(this);
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "layers": {
+    "domain": "src/domain",
+    "application": "src/application",
+    "infrastructure": "src/infrastructure",
+    "entrypoints": "src/entrypoints"
+  },
+  "importRules": {
+    "domain": ["domain", "application"],
+    "application": ["domain", "application", "infrastructure"],
+    "infrastructure": ["domain", "application", "infrastructure"],
+    "entrypoints": ["application", "infrastructure"]
+  },
+  "orm": "{{orm}}",
+  "cqrs": {{cqrs}}
+}

@@ -1,4 +1,5 @@
 import { Command } from 'commander';
+import { registerInitCommand } from './commands/init.command';
 
 export function buildProgram(): Command {
   const program = new Command();
@@ -7,6 +8,7 @@ export function buildProgram(): Command {
     .description('CLI to scaffold NestJS projects with Hexagonal Architecture + DDD')
     .version('1.0.0')
     .option('-v, --verbose', 'show stack traces on errors', false);
+  registerInitCommand(program);
   return program;
 }
 

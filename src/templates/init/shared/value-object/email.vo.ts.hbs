@@ -1,0 +1,15 @@
+import { ValueObject } from '../value-object';
+import { DomainException } from '../domain-exception';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export class Email extends ValueObject {
+  private constructor(public readonly value: string) {
+    super();
+  }
+
+  public static of(value: string): Email {
+    if (!EMAIL_PATTERN.test(value)) throw new DomainException(`Invalid email address: ${value}`);
+    return new Email(value);
+  }
+}
