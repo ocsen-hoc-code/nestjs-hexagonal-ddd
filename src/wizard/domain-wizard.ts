@@ -44,7 +44,7 @@ export function buildDomainModelFromAnswers(
     valueObjects: moduleVO,
     sharedValueObjects: SHARED_VOS,
     crud: answers.crud,
-    cqrs: defaults.cqrs,
+    cqrs: answers.cqrs,
     orm: defaults.orm,
   };
   return model;
@@ -131,7 +131,7 @@ export async function runDomainWizard(
 
   const ep = await inquirer.prompt<{ events: string; crud: boolean; cqrs: boolean }>([
     { type: 'input', name: 'events', message: 'Domain events (comma-separated, e.g. OrderCreated):' },
-    { type: 'confirm', name: 'crud', message: 'Generate default CRUD use cases?', default: true },
+    { type: 'confirm', name: 'crud', message: 'Generate default CRUD use cases?', default: defaults.crud },
     { type: 'confirm', name: 'cqrs', message: 'Use @nestjs/cqrs dispatch?', default: defaults.cqrs },
   ]);
 

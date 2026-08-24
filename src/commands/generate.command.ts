@@ -57,17 +57,20 @@ export function registerGenerateCommand(program: Command): void {
     .option('--cqrs', 'use @nestjs/cqrs dispatch')
     .action(async (name: string, opts: { crud: boolean; config?: string; dryRun: boolean; force: boolean; cqrs: boolean }) => {
       const dddrc = loadDddrc(process.cwd());
-      if (opts.cqrs) enableCqrs(process.cwd());
+      const requestedCqrs = opts.cqrs || dddrc.cqrs;
       let model: DomainModuleModel;
       if (opts.config) {
         const config = fs.readJSONSync(opts.config) as DomainConfigInput;
-        model = buildDomainModuleFromConfig(config, name, { orm: dddrc.orm, cqrs: opts.cqrs || dddrc.cqrs, crud: opts.crud });
+        model = buildDomainModuleFromConfig(config, name, { orm: dddrc.orm, cqrs: requestedCqrs, crud: opts.crud });
       } else {
         model = await runDomainWizard(
           { name },
-          { orm: dddrc.orm, cqrs: dddrc.cqrs, crud: opts.crud },
+          { orm: dddrc.orm, cqrs: requestedCqrs, crud: opts.crud },
         );
       }
+      // sync the project only after the model is built, so the model never
+      // carries a stale cqrs flag (the wizard answer or --cqrs wins)
+      if (model.cqrs && !dddrc.cqrs) enableCqrs(process.cwd());
       const files = generateDomainModule(process.cwd(), model, { force: opts.force, dryRun: opts.dryRun });
       if (opts.dryRun) {
         for (const f of files) {

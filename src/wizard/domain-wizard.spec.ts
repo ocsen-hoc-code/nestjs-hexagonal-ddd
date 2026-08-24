@@ -66,6 +66,15 @@ describe('buildDomainModelFromAnswers', () => {
       ),
     ).toThrow(/enum fields require at least one value/);
   });
+
+  it('uses the wizard cqrs answer over the project default', () => {
+    const model = buildDomainModelFromAnswers(
+      'order',
+      { ...answers, cqrs: true },
+      { orm: 'typeorm', cqrs: false, crud: true },
+    );
+    expect(model.cqrs).toBe(true);
+  });
 });
 
 describe('runDomainWizard', () => {
@@ -131,7 +140,7 @@ describe('runDomainWizard', () => {
     ]);
     expect(model.events).toEqual(['OrderCreated']);
     expect(model.crud).toBe(true);
-    // per the domain-wizard contract, cqrs always comes from defaults
-    expect(model.cqrs).toBe(false);
+    // the wizard's cqrs answer flows into the model (answers.cqrs wins)
+    expect(model.cqrs).toBe(true);
   });
 });
