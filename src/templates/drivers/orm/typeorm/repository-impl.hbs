@@ -1,0 +1,64 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Column, Entity, PrimaryColumn, Repository } from 'typeorm';
+import { {{name}} } from '../../../domain/{{kebabName}}/entity/{{kebabName}}.entity';
+import { {{name}}RepositoryPort } from '../../../domain/{{kebabName}}/repository/{{kebabName}}.repository.port';
+import { {{name}}Mapper } from './{{kebabName}}.mapper';
+
+@Entity('{{snakePlural}}')
+export class {{name}}Persistence {
+  @PrimaryColumn()
+  id!: string;
+
+{{#each columns}}
+  @Column({ type: '{{columnType}}' })
+  {{name}}!: {{tsType}};
+{{/each}}
+{{#each relationColumns}}
+  @Column({ type: '{{columnType}}' })
+  {{name}}!: {{tsType}};
+{{/each}}
+}
+
+{{#each childEntities}}
+@Entity('{{snakePluralChild}}')
+export class {{childName}}Persistence {
+  @PrimaryColumn()
+  id!: string;
+
+  @Column({ type: 'text' })
+  {{parentCamel}}Id!: string;
+
+{{#each childColumns}}
+  @Column({ type: '{{columnType}}' })
+  {{name}}!: {{tsType}};
+{{/each}}
+}
+
+{{/each}}
+@Injectable()
+export class {{name}}Repository implements {{name}}RepositoryPort {
+  constructor(
+    @InjectRepository({{name}}Persistence)
+    private readonly repo: Repository<{{name}}Persistence>,
+    private readonly mapper: {{name}}Mapper,
+  ) {}
+
+  public async save(entity: {{name}}): Promise<void> {
+    await this.repo.save(this.mapper.toPersistence(entity));
+  }
+
+  public async findById(id: string): Promise<{{name}} | null> {
+    const row = await this.repo.findOne({ where: { id } });
+    return row ? this.mapper.toDomain(row) : null;
+  }
+
+  public async findAll(): Promise<{{name}}[]> {
+    const rows = await this.repo.find();
+    return rows.map((row) => this.mapper.toDomain(row));
+  }
+
+  public async delete(id: string): Promise<void> {
+    await this.repo.delete(id);
+  }
+}

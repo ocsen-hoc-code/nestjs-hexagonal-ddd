@@ -1,0 +1,7 @@
+{{> imports imports=this.imports}}
+export class {{className}} {
+{{#each properties}}
+  {{decorators}}
+  {{name}}!: {{type}};
+{{/each}}
+}

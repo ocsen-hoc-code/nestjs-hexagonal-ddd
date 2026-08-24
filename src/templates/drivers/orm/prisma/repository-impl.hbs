@@ -1,0 +1,35 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { {{name}} } from '../../../domain/{{kebabName}}/entity/{{kebabName}}.entity';
+import { {{name}}RepositoryPort } from '../../../domain/{{kebabName}}/repository/{{kebabName}}.repository.port';
+import { {{name}}Mapper } from './{{kebabName}}.mapper';
+
+@Injectable()
+export class {{name}}Repository implements {{name}}RepositoryPort {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mapper: {{name}}Mapper,
+  ) {}
+
+  public async save(entity: {{name}}): Promise<void> {
+    await this.prisma.{{camelCase name}}.upsert({
+      where: { id: entity.id },
+      create: this.mapper.toPersistence(entity),
+      update: this.mapper.toPersistence(entity),
+    });
+  }
+
+  public async findById(id: string): Promise<{{name}} | null> {
+    const row = await this.prisma.{{camelCase name}}.findUnique({ where: { id } });
+    return row ? this.mapper.toDomain(row) : null;
+  }
+
+  public async findAll(): Promise<{{name}}[]> {
+    const rows = await this.prisma.{{camelCase name}}.findMany();
+    return rows.map((row) => this.mapper.toDomain(row));
+  }
+
+  public async delete(id: string): Promise<void> {
+    await this.prisma.{{camelCase name}}.delete({ where: { id } }).catch(() => undefined);
+  }
+}

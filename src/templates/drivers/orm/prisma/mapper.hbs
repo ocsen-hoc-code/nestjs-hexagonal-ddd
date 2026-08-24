@@ -1,0 +1,32 @@
+import { Prisma } from '@prisma/client';
+import { {{name}} as {{name}}Model } from '@prisma/client';
+import { {{name}} } from '../../../domain/{{kebabName}}/entity/{{kebabName}}.entity';
+{{#each voImports}}import { {{vo}} } from '{{path}}';
+{{/each}}{{#each enumImports}}import { {{name}} } from '{{path}}';
+{{/each}}
+
+export class {{name}}Mapper {
+  public toDomain(p: {{name}}Model): {{name}} {
+    return {{name}}.hydrate({
+      id: p.id,
+{{#each domainArgs}}
+      {{name}}: {{value}},
+{{/each}}
+{{#each relationDomainArgs}}
+      {{name}}: {{value}},
+{{/each}}
+    });
+  }
+
+  public toPersistence(entity: {{name}}): Prisma.{{name}}UncheckedCreateInput {
+    return {
+      id: entity.id,
+{{#each persistenceArgs}}
+      {{name}}: {{value}},
+{{/each}}
+{{#each relationPersistenceArgs}}
+      {{name}}: {{value}},
+{{/each}}
+    };
+  }
+}

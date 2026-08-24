@@ -1,0 +1,30 @@
+import { {{name}} } from '../../../domain/{{kebabName}}/entity/{{kebabName}}.entity';
+{{#each voImports}}import { {{vo}} } from '{{path}}';
+{{/each}}
+import { {{name}}Persistence } from './{{kebabName}}.repository';
+
+export class {{name}}Mapper {
+  public toDomain(p: {{name}}Persistence): {{name}} {
+    return {{name}}.hydrate({
+      id: p.id,
+{{#each domainArgs}}
+      {{name}}: {{value}},
+{{/each}}
+{{#each relationDomainArgs}}
+      {{name}}: {{value}},
+{{/each}}
+    });
+  }
+
+  public toPersistence(entity: {{name}}): {{name}}Persistence {
+    const p = new {{name}}Persistence();
+    p.id = entity.id;
+{{#each persistenceArgs}}
+    p.{{name}} = {{value}};
+{{/each}}
+{{#each relationPersistenceArgs}}
+    p.{{name}} = {{value}};
+{{/each}}
+    return p;
+  }
+}

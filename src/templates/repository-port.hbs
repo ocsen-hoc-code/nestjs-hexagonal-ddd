@@ -1,0 +1,10 @@
+import { {{name}} } from '../entity/{{kebabName}}.entity';
+
+export const {{SCREAMING_NAME}}_REPOSITORY_PORT = Symbol('{{SCREAMING_NAME}}_REPOSITORY_PORT');
+
+export interface {{name}}RepositoryPort {
+  save(entity: {{name}}): Promise<void>;
+  findById(id: string): Promise<{{name}} | null>;
+  findAll(): Promise<{{name}}[]>;
+  delete(id: string): Promise<void>;
+}

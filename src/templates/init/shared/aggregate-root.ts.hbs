@@ -1,0 +1,21 @@
+import { randomUUID } from 'crypto';
+import { DomainEvent } from './domain-event';
+
+export abstract class AggregateRoot {
+  public readonly id: string;
+  private events: DomainEvent[] = [];
+
+  protected constructor(id?: string) {
+    this.id = id ?? randomUUID();
+  }
+
+  public addEvent(event: DomainEvent): void {
+    this.events.push(event);
+  }
+
+  public pullEvents(): DomainEvent[] {
+    const events = this.events;
+    this.events = [];
+    return events;
+  }
+}

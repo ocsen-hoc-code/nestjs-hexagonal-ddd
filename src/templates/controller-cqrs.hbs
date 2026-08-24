@@ -1,0 +1,38 @@
+{{> imports imports=this.imports}}
+@Controller('{{kebabPlural}}')
+export class {{className}} {
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
+  ) {}
+
+  @Post()
+  public async create(@Body() dto: {{createDtoName}}): Promise<{{responseDtoName}}> {
+    const entity = await this.commandBus.execute(new {{createCommandName}}({{createDtoToCommandArgs}}));
+    return {{responseDtoName}}.from(entity);
+  }
+
+  @Get()
+  public async list(): Promise<{{responseDtoName}}[]> {
+    // QueryBus.execute resolves to any; cast to the entity type so the map callback type-checks under strict TS
+    const entities = await this.queryBus.execute(new {{listQueryName}}()) as {{entityName}}[];
+    return entities.map((entity) => {{responseDtoName}}.from(entity));
+  }
+
+  @Get(':id')
+  public async get(@Param('id') id: string): Promise<{{responseDtoName}}> {
+    const entity = await this.queryBus.execute(new {{getQueryName}}(id));
+    return {{responseDtoName}}.from(entity);
+  }
+
+  @Patch(':id')
+  public async update(@Param('id') id: string, @Body() dto: {{updateDtoName}}): Promise<{{responseDtoName}}> {
+    const entity = await this.commandBus.execute(new {{updateCommandName}}(id, {{updateDtoToCommandArgs}}));
+    return {{responseDtoName}}.from(entity);
+  }
+
+  @Delete(':id')
+  public async delete(@Param('id') id: string): Promise<void> {
+    await this.commandBus.execute(new {{deleteCommandName}}(id));
+  }
+}

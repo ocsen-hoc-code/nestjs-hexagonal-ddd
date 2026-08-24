@@ -1,0 +1,13 @@
+{{> imports imports=this.imports}}
+@Module({
+  imports: [TypeOrmModule.forFeature([{{name}}Persistence{{#each childNames}}, {{this}}{{/each}}]){{#if cqrs}}, CqrsModule{{/if}}],
+  providers: [
+    {{name}}Mapper,
+    {{name}}Repository,
+    { provide: {{SCREAMING_NAME}}_REPOSITORY_PORT, useClass: {{name}}Repository },
+{{#each handlerNames}}
+    {{this}},
+{{/each}}
+  ],
+})
+export class {{name}}Module {}

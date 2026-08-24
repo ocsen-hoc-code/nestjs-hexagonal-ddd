@@ -1,0 +1,16 @@
+import { DomainEvent } from '../../shared/domain-event';
+
+export class {{name}} extends DomainEvent {
+  public readonly name = '{{name}}';
+
+  constructor(
+    public readonly payload: {
+      id: string;
+{{#each payloadFields}}
+      {{name}}: {{tsType}};
+{{/each}}
+    },
+  ) {
+    super();
+  }
+}

@@ -1,0 +1,17 @@
+import { ValueObject } from '../value-object';
+import { DomainException } from '../domain-exception';
+
+export class Money extends ValueObject {
+  private constructor(
+    public readonly amount: number,
+    public readonly currency: string,
+  ) {
+    super();
+  }
+
+  public static of(amount: number, currency: string): Money {
+    if (Number.isNaN(amount)) throw new DomainException('Money amount must be a number');
+    if (!currency) throw new DomainException('Money currency is required');
+    return new Money(amount, currency);
+  }
+}

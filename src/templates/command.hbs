@@ -1,0 +1,8 @@
+{{> imports imports=this.imports}}
+export class {{className}} {
+  constructor(
+{{#each params}}
+    public readonly {{name}}: {{type}},
+{{/each}}
+  ) {}
+}

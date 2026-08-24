@@ -1,0 +1,117 @@
+{{> imports imports=this.imports}}
+export class {{name}} extends AggregateRoot {
+{{#each fields}}
+  private _{{name}}: {{tsType}};
+{{/each}}
+{{#each relationParams}}
+  private _{{name}}: {{tsType}}{{#if defaultValue}} = {{defaultValue}}{{/if}};
+{{/each}}
+
+  private constructor(
+{{#each fields}}
+    {{name}}: {{tsType}},
+{{/each}}
+{{#each relationParams}}
+    {{name}}: {{tsType}},
+{{/each}}
+    id?: string,
+  ) {
+    super(id);
+{{#each fields}}
+    this._{{name}} = {{name}};
+{{/each}}
+{{#each relationParams}}
+    this._{{name}} = {{name}};
+{{/each}}
+  }
+
+  public static create(params: {
+{{#each fields}}
+    {{name}}: {{tsType}};
+{{/each}}
+{{#each relationParams}}
+    {{name}}?: {{tsType}};
+{{/each}}
+  }): {{name}} {
+{{#each relationParams}}
+{{#if required}}
+    if (params.{{name}} === undefined) {
+      throw new DomainException('{{name}} is required');
+    }
+{{/if}}
+{{/each}}
+    const entity = new {{name}}(
+{{#each fields}}
+      params.{{name}},
+{{/each}}
+{{#each relationParams}}
+{{#if required}}
+      params.{{name}},
+{{else}}
+      params.{{name}} ?? {{defaultValue}},
+{{/if}}
+{{/each}}
+    );
+    entity.validate();
+    return entity;
+  }
+
+  public static hydrate(params: { id: string;
+{{#each fields}}
+    {{name}}: {{tsType}};
+{{/each}}
+{{#each relationParams}}
+    {{name}}{{#unless required}}?{{/unless}}: {{tsType}};
+{{/each}}
+  }): {{name}} {
+    const entity = new {{name}}(
+{{#each fields}}
+      params.{{name}},
+{{/each}}
+{{#each relationParams}}
+{{#if required}}
+      params.{{name}},
+{{else}}
+      params.{{name}} ?? {{defaultValue}},
+{{/if}}
+{{/each}}
+      params.id,
+    );
+    entity.validate();
+    return entity;
+  }
+
+  public update(params: Partial<{
+{{#each fields}}
+    {{name}}: {{tsType}};
+{{/each}}
+  }>): void {
+{{#each fields}}
+    if (params.{{name}} !== undefined) {
+      this._{{name}} = params.{{name}};
+    }
+{{/each}}
+    this.validate();
+  }
+
+  public validate(): void {
+{{#each fields}}
+{{#if required}}
+    if (this._{{name}} === undefined || this._{{name}} === null) {
+      throw new DomainException('{{name}} is required');
+    }
+{{/if}}
+{{/each}}
+  }
+
+{{#each fields}}
+  public get {{name}}(): {{tsType}} {
+    return this._{{name}};
+  }
+{{/each}}
+{{#each relationParams}}
+  public get {{name}}(): {{tsType}} {
+    return this._{{name}};
+  }
+{{/each}}
+}
