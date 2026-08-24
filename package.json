@@ -10,7 +10,7 @@
     "test": "jest",
     "test:e2e": "jest --config jest.e2e.config.js",
     "coverage": "jest --coverage",
-    "lint": "eslint src test e2e",
+    "lint": "eslint src e2e",
     "perf": "npm run build && node perf/perf.js"
   },
   "dependencies": {

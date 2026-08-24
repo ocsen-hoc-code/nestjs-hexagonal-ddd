@@ -24,4 +24,11 @@ describe('string utils', () => {
     expect(pluralize('category')).toBe('categories');
     expect(pluralize('status')).toBe('statuses');
   });
+  it('handles empty input', () => {
+    expect(camelCase('')).toBe('');
+    expect(pascalCase('')).toBe('');
+    expect(snakeCase('')).toBe('');
+    expect(kebabCase('')).toBe('');
+    expect(capitalize('')).toBe('');
+  });
 });
