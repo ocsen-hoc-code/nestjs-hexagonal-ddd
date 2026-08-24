@@ -387,6 +387,20 @@ describe('generateDomainModule (typeorm, DI)', () => {
     expect(appModule.match(/import { CqrsModule }/g)).toHaveLength(1);
     log.mockRestore();
   });
+
+  it('uses a project-level template override for entity generation', async () => {
+    const root = await scaffold();
+    fs.outputFileSync(
+      path.join(root, '.ddd/templates/entity.hbs'),
+      '// CUSTOM ENTITY {{name}} {{#each fields}}field {{name}};{{/each}}',
+    );
+    const model = buildDomainModuleFromConfig({ fields: [{ name: 'title', type: 'string' }], crud: false }, 'post', {
+      orm: 'typeorm', cqrs: false, crud: false,
+    });
+    const files = generateDomainModule(root, model);
+    const entity = files.find((f) => f.path.endsWith('post.entity.ts'));
+    expect(entity?.content).toBe('// CUSTOM ENTITY Post field title;');
+  });
 });
 
 async function scaffoldPrisma(): Promise<string> {

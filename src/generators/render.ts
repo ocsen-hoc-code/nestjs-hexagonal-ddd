@@ -31,6 +31,33 @@ export function findTemplate(templateName: string, projectRoot?: string): string
   return builtin;
 }
 
+export function listTemplateNames(): string[] {
+  const names = new Set<string>();
+  for (const file of fs.readdirSync(BUILTIN_DIR).filter((f) => f.endsWith('.hbs'))) {
+    names.add(path.basename(file, '.hbs'));
+  }
+  const driverDir = path.join(BUILTIN_DIR, 'drivers', 'orm');
+  if (!fs.existsSync(driverDir)) return [...names].sort();
+  for (const driver of fs.readdirSync(driverDir)) {
+    const templatesDir = path.join(driverDir, driver);
+    if (!fs.existsSync(templatesDir)) continue;
+    for (const file of fs.readdirSync(templatesDir).filter((f) => f.endsWith('.hbs'))) {
+      names.add(path.basename(file, '.hbs'));
+    }
+  }
+  return [...names].sort();
+}
+
+export function listOverriddenTemplates(projectRoot: string): string[] {
+  const dir = path.join(projectRoot, '.ddd', 'templates');
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith('.hbs'))
+    .map((f) => path.basename(f, '.hbs'))
+    .sort();
+}
+
 export function renderTemplate(
   templateName: string,
   data: Record<string, unknown>,

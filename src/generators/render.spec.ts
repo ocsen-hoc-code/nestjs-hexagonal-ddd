@@ -1,7 +1,13 @@
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
-import { findTemplate, renderTemplate, TemplateNotFoundError } from './render';
+import {
+  findTemplate,
+  listOverriddenTemplates,
+  listTemplateNames,
+  renderTemplate,
+  TemplateNotFoundError,
+} from './render';
 import { registerHelpers } from '../utils/template.utils';
 
 describe('render', () => {
@@ -27,5 +33,20 @@ describe('render', () => {
 
   it('renderTemplate throws TemplateNotFoundError for unknown template', () => {
     expect(() => renderTemplate('nope', {})).toThrow(TemplateNotFoundError);
+  });
+
+  it('lists built-in template names', () => {
+    const names = listTemplateNames();
+    expect(names).toContain('entity');
+    expect(names).toContain('repository-port');
+    expect(names).toContain('handler');
+    expect(names).toContain('controller');
+  });
+
+  it('lists overridden templates in a project', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ddd-render-'));
+    fs.outputFileSync(path.join(dir, '.ddd/templates/entity.hbs'), 'custom');
+    expect(listOverriddenTemplates(dir)).toEqual(['entity']);
+    expect(listOverriddenTemplates(path.join(dir, 'nested'))).toEqual([]);
   });
 });

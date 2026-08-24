@@ -8,6 +8,7 @@ import { ensureCqrsModuleImported } from '../generators/module-registrar';
 import { UseCaseModel } from '../generators/model/module-model';
 import { parseFieldsSpec } from '../generators/model/use-case-parse';
 import { generateUseCase } from '../generators/use-case.generator';
+import { listOverriddenTemplates, listTemplateNames } from '../generators/render';
 import { pascalCase } from '../utils/string.utils';
 
 export function enableCqrs(projectRoot: string): void {
@@ -24,6 +25,26 @@ export function enableCqrs(projectRoot: string): void {
 
 export function registerGenerateCommand(program: Command): void {
   const generate = program.command('generate').description('generate code for a NestJS DDD project');
+  generate
+    .on('command:list-templates', () => undefined)
+    .option('--list-templates', 'list templates available for override')
+    .hook('preAction', (thisCommand) => {
+      const opts = thisCommand.opts<{ listTemplates?: boolean }>();
+      if (opts.listTemplates) {
+        const names = listTemplateNames();
+        const overridden = listOverriddenTemplates(process.cwd());
+        console.log('Available templates (override in .ddd/templates/):');
+        for (const n of names) {
+          console.log(`  ${n}${overridden.includes(n) ? ' (overridden in this project)' : ''}`);
+        }
+        process.exit(0);
+      }
+    })
+    // bare `generate` (no subcommand) shows help and exits 1, matching commander's
+    // default for a command with subcommands and no action handler
+    .action((_opts, command) => {
+      command.help({ error: true });
+    });
   generate
     .command('domain')
     .argument('<name>', 'domain name, e.g. order')
