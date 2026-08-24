@@ -10,7 +10,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node -e \"require('fs-extra').copySync('src/templates','dist/templates')\"",
     "test": "jest",
     "test:e2e": "jest --config jest.e2e.config.js",
     "coverage": "jest --coverage",
