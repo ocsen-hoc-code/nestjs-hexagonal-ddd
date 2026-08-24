@@ -28,7 +28,9 @@ function fieldLines(model: DomainModuleModel): string[] {
     }
   }
   for (const r of model.relations) {
-    if (r.type === 'one-to-one') lines.push(`  ${r.name}Id String?`);
+    // one-to-one domain params are required (entity.create() guards at runtime), so the
+    // column must be non-null to match the Prisma row type (TS2322 in the mapper otherwise)
+    if (r.type === 'one-to-one') lines.push(`  ${r.name}Id String`);
     // singular + "Ids" must match the entity field and mapper column (tagIds, not tagsIds)
     if (r.type === 'many-to-many') lines.push(`  ${singularize(r.name)}Ids String`);
   }

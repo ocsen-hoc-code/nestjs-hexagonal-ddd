@@ -21,6 +21,10 @@ const RICH_CONFIG = {
   ],
   relations: [
     { name: 'items', type: 'one-to-many', target: 'OrderItem', fields: [{ name: 'quantity', type: 'number', required: true }] },
+    // one-to-one (required ownerId column) + many-to-many (JSON tagIds) exercise the
+    // relation fixes on both ORMs; the missing-target warnings are expected and harmless
+    { name: 'owner', type: 'one-to-one', target: 'Customer' },
+    { name: 'tags', type: 'many-to-many', target: 'Tag' },
   ],
   events: ['ProductCreated'],
   valueObjects: [{ name: 'Address', fields: [{ name: 'city', type: 'string', required: true }] }],

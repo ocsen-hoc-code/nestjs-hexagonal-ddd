@@ -67,6 +67,12 @@ interface ChildEntityData {
   childColumns: Array<{ name: string; tsType: string; columnType: string }>;
 }
 
+// one-to-many children each get a `<Child>Persistence` class in the repository file;
+// the TypeORM module must register them (forFeature) or their tables are never created
+function childPersistenceNames(model: DomainModuleModel): string[] {
+  return model.relations.filter((r) => r.type === 'one-to-many').map((r) => `${r.target}Persistence`);
+}
+
 function relationRenderData(model: DomainModuleModel): {
   relationParams: Array<{ name: string; tsType: string; required: boolean; defaultValue?: string }>;
   childEntities: ChildEntityData[];
@@ -222,6 +228,27 @@ function handlerCreateArgs(fields: Array<FieldModel & { tsType: string }>, model
   return args;
 }
 
+// PATCH bodies are partial: VO fields assemble only when the first flattened subfield
+// was actually provided (entity.update() skips undefined), so a partial PATCH cannot
+// crash Money.of(undefined, ...) and non-sent VOs are preserved.
+function handlerUpdateArgs(fields: Array<FieldModel & { tsType: string }>, model: DomainModuleModel): Array<{ name: string; value: string }> {
+  const args: Array<{ name: string; value: string }> = [];
+  for (const f of fields) {
+    if (f.type === 'value-object') {
+      const subs = flattenedVoColumns(f, model);
+      args.push({
+        name: f.name,
+        value: `command.${subs[0].name} !== undefined ? ${f.valueObject}.of(${subs.map((s) => `command.${s.name}`).join(', ')}) : undefined`,
+      });
+    } else if (f.type === 'enum') {
+      args.push({ name: f.name, value: `command.${f.name} as ${f.tsType}` });
+    } else {
+      args.push({ name: f.name, value: `command.${f.name}` });
+    }
+  }
+  return args;
+}
+
 function dtoToCommandArgs(fields: Array<FieldModel & { tsType: string }>, model: DomainModuleModel): string[] {
   const args: string[] = [];
   for (const f of fields) {
@@ -334,9 +361,10 @@ function eventImports(model: DomainModuleModel): Array<{ statement: string }> {
 
 function domainSlice(model: DomainModuleModel, data: Record<string, unknown>, projectRoot: string): GeneratedFile[] {
   const kebabName = data.kebabName as string;
+  const relData = relationRenderData(model);
   const entity = renderTemplate(
     'entity',
-    { ...data, imports: [...entityImports(model), ...entityRelationImports(model)], fields: renderFields(model), ...relationRenderData(model) },
+    { ...data, imports: [...entityImports(model), ...entityRelationImports(model)], fields: renderFields(model), ...relData },
     { projectRoot },
   );
   const port = renderTemplate('repository-port', { ...data }, { projectRoot });
@@ -344,7 +372,7 @@ function domainSlice(model: DomainModuleModel, data: Record<string, unknown>, pr
     { path: `src/domain/${kebabName}/entity/${kebabName}.entity.ts`, content: entity },
     { path: `src/domain/${kebabName}/repository/${kebabName}.repository.port.ts`, content: port },
   ];
-  for (const child of relationRenderData(model).childEntities) {
+  for (const child of relData.childEntities) {
     files.push({
       path: `src/domain/${kebabName}/entity/${child.kebabChild}.entity.ts`,
       content: renderTemplate(
@@ -399,6 +427,7 @@ function infrastructureSlice(model: DomainModuleModel, data: Record<string, unkn
   const moduleData = {
     ...data,
     imports: moduleImports(model),
+    childNames: childPersistenceNames(model),
     handlerNames: model.crud
       ? ['Create', 'Update', 'Delete', 'Get', 'List'].map((h) => `${h}${model.name}Handler`)
       : [],
@@ -457,9 +486,12 @@ function moduleImports(model: DomainModuleModel): Array<{ statement: string }> {
   if (model.cqrs) {
     imports.push({ statement: `{ CqrsModule } from '@nestjs/cqrs'` });
   }
+  // child persistence classes are declared in the same repository file; the module
+  // registers them in TypeOrmModule.forFeature so their tables actually exist
+  const childPersistence = childPersistenceNames(model);
   imports.push(
     { statement: model.orm === 'typeorm'
-        ? `{ ${name}Persistence, ${name}Repository } from '../repository/${kebabName}.repository'`
+        ? `{ ${name}Persistence, ${name}Repository${childPersistence.length ? `, ${childPersistence.join(', ')}` : ''} } from '../repository/${kebabName}.repository'`
         : `{ ${name}Repository } from '../repository/${kebabName}.repository'` },
     { statement: `{ ${name}Mapper } from '../repository/${kebabName}.mapper'` },
     { statement: `{ ${snakeCase(name).toUpperCase()}_REPOSITORY_PORT } from '../../../domain/${kebabName}/repository/${kebabName}.repository.port'` },
@@ -555,7 +587,7 @@ function applicationSlice(model: DomainModuleModel, data: Record<string, unknown
     commandName: updateCommandName,
     entityName: name,
     returnType: name,
-    updateArgs: handlerCreateArgs(fields, model),
+    updateArgs: handlerUpdateArgs(fields, model),
   }, { projectRoot });
   const deleteHandler = renderTemplate(handlerTemplate, {
     imports: [

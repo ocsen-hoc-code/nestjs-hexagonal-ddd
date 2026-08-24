@@ -222,6 +222,17 @@ describe('generateDomainModule (typeorm, DI)', () => {
     const updateDto = fs.readFileSync(path.join(root, 'src/entrypoints/http/product/update-product.dto.ts'), 'utf-8');
     expect(updateDto).toContain('@IsOptional()');
 
+    // PATCH bodies are partial: the update handler assembles VOs conditionally so a
+    // missing VO does not crash Money.of(undefined, ...) and entity.update() skips it
+    const updateHandler = fs.readFileSync(
+      path.join(root, 'src/application/product/handler/update-product.handler.ts'),
+      'utf-8',
+    );
+    expect(updateHandler).toContain(
+      'price: command.price_amount !== undefined ? Money.of(command.price_amount, command.price_currency) : undefined,',
+    );
+    expect(updateHandler).toContain('category: command.category as Category,');
+
     const repo = fs.readFileSync(
       path.join(root, 'src/infrastructure/product/repository/product.repository.ts'),
       'utf-8',
@@ -286,6 +297,12 @@ describe('generateDomainModule (typeorm, DI)', () => {
     const mapper = fs.readFileSync(path.join(root, 'src/infrastructure/order/repository/order.mapper.ts'), 'utf-8');
     expect(mapper).toContain('JSON.parse(p.tagIds');
     expect(mapper).toContain('JSON.stringify(entity.tagIds');
+
+    // the module must register child persistence classes in TypeOrmModule.forFeature,
+    // otherwise their tables are never created at runtime
+    const moduleFile = fs.readFileSync(path.join(root, 'src/infrastructure/order/config/order.module.ts'), 'utf-8');
+    expect(moduleFile).toContain('TypeOrmModule.forFeature([OrderPersistence, OrderItemPersistence])');
+    expect(moduleFile).toContain('import { OrderPersistence, OrderRepository, OrderItemPersistence } from');
     assertParses(files);
   });
 

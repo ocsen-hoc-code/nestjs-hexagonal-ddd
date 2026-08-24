@@ -51,7 +51,10 @@ describe('buildPrismaBlocks', () => {
     // trailing space disambiguates the parent from child blocks (e.g. "model OrderItem")
     const parent = blocks.find((b) => b.startsWith('model Order '));
     expect(parent).toContain('tagIds String');
-    expect(parent).toContain('customerId String?');
+    // one-to-one columns are non-null: the domain param is required (create() guards
+    // at runtime) so the column must match the Prisma row type (no TS2322 in the mapper)
+    expect(parent).toContain('customerId String');
+    expect(parent).not.toContain('customerId String?');
   });
 
   it('maps Date and boolean fields to Prisma scalars', () => {
